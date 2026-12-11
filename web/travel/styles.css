@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0 auto; max-width: 640px; padding: 1rem; line-height: 1.4; }
+header h1 { margin-bottom: 0.2rem; font-size: 1.3rem; }
+#net-status, #sync-status, #offline-note { margin: 0.1rem 0; font-size: 0.9rem; color: #555; }
+#offline-note { color: #8a5a00; }
+section { margin-top: 1.4rem; }
+h2 { font-size: 1.05rem; }
+form { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
+input, select, textarea { font: inherit; padding: 0.4rem; width: 100%; box-sizing: border-box; }
+button { font: inherit; padding: 0.45rem 1rem; width: fit-content; }
+.trip { border: 1px solid #ccc; border-radius: 8px; padding: 0.6rem 0.9rem; margin-bottom: 0.8rem; }
+.trip-meta { color: #666; margin: 0.1rem 0 0.4rem; }
+.trip ul { margin: 0.2rem 0; padding-left: 1.1rem; }
+#enroll-error, #entry-note, #trip-note { color: #8a2b00; font-size: 0.9rem; }
+[hidden] { display: none !important; }
