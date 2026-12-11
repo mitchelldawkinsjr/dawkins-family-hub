@@ -54,8 +54,13 @@ module, so the browser and service cannot disagree:
 | Type | Required fields | Optional fields |
 |------|-----------------|-----------------|
 | `trip` | `title` (≤120 chars) | `destination` (≤120), `startDate` (`YYYY-MM-DD` or empty), `notes` (≤2000) |
-| `journal-entry` | `tripId` (id), `text` (≤4000), `at` (epoch ms integer) | — |
+| `journal-entry` | `tripId` (id), `text` (≤4000), `at` (epoch ms integer) | `who` (≤60, display name) |
 | `packing-item` | `tripId` (id), `label` (≤200), `packed` (boolean) | — |
+| `check-in` | `tripId` (id), `place` (≤120), `at` (epoch ms integer) | `who` (≤60, display name) |
+
+`check-in` is the family remote's "I'm heading to…" pin. Like journal entries
+and packing items, a child device may create it (only its own) but never
+tombstone it. It is additive within schema v1: an older build quarantines it.
 
 - `id` is a UUID (hyphenated); `familyId` and `updatedBy` are **re-stamped
   server-side from the authenticated session**, so a client cannot claim
