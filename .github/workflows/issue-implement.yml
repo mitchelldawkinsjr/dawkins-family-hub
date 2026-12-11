@@ -17,7 +17,7 @@ jobs:
   dispatch-implement-agent:
     # Auto-triage / issue-spec chain implement themselves when they apply ready.
     if: github.event.label.name == 'ready' && github.actor != 'github-actions[bot]'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     permissions:
       issues: write
       contents: read

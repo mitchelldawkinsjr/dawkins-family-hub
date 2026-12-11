@@ -1,10 +1,10 @@
 # SEOS V1 activation
-Canonical v1 template copied; GitHub-hosted runners. Epic #1, workstreams #2–#7. Add Cursor cloud agent access to this repository and configure secrets with authenticated gh CLI (never commit keys).
+Canonical v1 template copied; Self-hosted VPS runner `vps-dawkins-family-hub` (labels `self-hosted, dawkins-family-hub`, /opt/actions-runner-dawkins-family-hub). Epics #1 (V1, workstreams #2–#7) and #8 (V2, workstreams #9–#15) run in parallel: `SEOS_EPIC_HUB=1,8`. Add Cursor cloud agent access to this repository and configure secrets with authenticated gh CLI (never commit keys).
 ```sh
 R=mitchelldawkinsjr/dawkins-family-hub
 gh secret set CURSOR_API_KEY -R "$R"
 gh secret set OPENAI_API_KEY -R "$R"
-gh variable set SEOS_EPIC_HUB -b 1 -R "$R"
+gh variable set SEOS_EPIC_HUB -b 1,8 -R "$R"
 gh variable set SEOS_EPIC_LIMIT -b 1 -R "$R"
 gh variable set SEOS_EPIC_AUTO_ACCEPT -b true -R "$R"
 gh variable set SEOS_EPIC_AUTO_MERGE -b false -R "$R"

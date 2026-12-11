@@ -15,7 +15,7 @@ jobs:
   generate-spec:
     # Auto-triage chains planning itself; skip bot-applied labels to avoid double runs.
     if: github.event.label.name == 'needs-spec' && github.actor != 'github-actions[bot]'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     permissions:
       issues: write
       contents: read
@@ -54,7 +54,7 @@ jobs:
   dispatch-implement:
     needs: generate-spec
     if: needs.generate-spec.outputs.dispatch_implement == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     permissions:
       issues: write
       contents: read
