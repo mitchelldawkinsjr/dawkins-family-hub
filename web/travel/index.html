@@ -14,6 +14,9 @@
     <h1>Dawkins Travel Companion</h1>
     <p id="net-status"></p>
     <p id="sync-status"></p>
+    <p id="last-synced"></p>
+    <p id="stale-note" hidden></p>
+    <button id="sync-now" type="button" hidden>Sync now</button>
   </header>
 
   <p id="offline-note" hidden></p>
@@ -40,6 +43,7 @@
 
   <section id="trips-section" hidden>
     <h2>Trips</h2>
+    <p id="schedule-mode" hidden></p>
     <div id="trips"></div>
   </section>
 
@@ -53,13 +57,60 @@
     <p id="entry-note"></p>
 
     <h2>New trip <small>(parent devices)</small></h2>
-    <form id="trip-form">
+    <form id="trip-form" hidden>
       <input id="trip-title" placeholder="Trip title">
       <input id="trip-destination" placeholder="Destination">
       <input id="trip-start" placeholder="YYYY-MM-DD">
-      <button type="submit">Create trip</button>
+      <input id="trip-timezone" placeholder="Local time zone, e.g. America/New_York">
+      <textarea id="trip-emergency" placeholder="Emergency meeting instructions"></textarea>
+      <button type="submit">Save trip</button>
     </form>
     <p id="trip-note"></p>
+
+    <div id="itinerary-forms" hidden>
+      <h2>Itinerary <small>(parent devices)</small></h2>
+      <p id="itinerary-note"></p>
+
+      <h3>Add or edit a day</h3>
+      <form id="day-form">
+        <select id="day-trip"></select>
+        <input id="day-date" placeholder="Day date YYYY-MM-DD">
+        <input id="day-timezone" placeholder="Time zone, e.g. America/New_York (blank = trip zone)">
+        <input id="day-title" placeholder="Day title (optional)">
+        <textarea id="day-notes" placeholder="Day notes"></textarea>
+        <button type="submit">Save day</button>
+      </form>
+      <p id="day-note"></p>
+
+      <h3>Add or edit an activity</h3>
+      <form id="activity-form">
+        <select id="activity-trip"></select>
+        <input id="activity-date" placeholder="Activity date YYYY-MM-DD">
+        <input id="activity-timezone" placeholder="Time zone (blank = trip zone)">
+        <input id="activity-title" placeholder="Activity title">
+        <input id="activity-start" placeholder="Start time HH:MM">
+        <input id="activity-end" placeholder="End time HH:MM">
+        <input id="activity-location" placeholder="Meeting location">
+        <input id="activity-address" placeholder="Address">
+        <textarea id="activity-notes" placeholder="Activity notes"></textarea>
+        <button type="submit">Save activity</button>
+      </form>
+      <p id="activity-note"></p>
+
+      <h3>Add or edit a meeting point</h3>
+      <form id="meeting-form">
+        <select id="meeting-trip"></select>
+        <input id="meeting-label" placeholder="Meeting point name">
+        <input id="meeting-date" placeholder="Date YYYY-MM-DD (optional)">
+        <input id="meeting-time" placeholder="Time HH:MM (optional)">
+        <input id="meeting-timezone" placeholder="Time zone (blank = trip zone)">
+        <input id="meeting-address" placeholder="Address">
+        <textarea id="meeting-instructions" placeholder="Instructions"></textarea>
+        <label><input id="meeting-emergency" type="checkbox"> Emergency assembly point</label>
+        <button type="submit">Save meeting point</button>
+      </form>
+      <p id="meeting-note"></p>
+    </div>
   </section>
 </body>
 </html>

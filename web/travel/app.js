@@ -1,15 +1,35 @@
 // Dawkins Family Hub — travel companion browser entry.
 // Rendering builds elements and sets textContent only — no raw HTML
-// assignment anywhere — so trip and journal content is always inert
-// (see docs/travel/threat-model.md).
-// Offline: trips render from the local cache, new entries queue in the
-// outbox, and the session token is intentionally absent (it was memory
-// only), so the app comes up read-only until the family passcode is
-// re-entered.
+// assignment anywhere — so trip, itinerary and journal content is always
+// inert (see docs/travel/threat-model.md).
+//
+// Itinerary rules (WS2):
+//   * a trip contains days, activities and meeting points, each carrying a
+//     wall-clock date/time plus an IANA local time zone;
+//   * a parent device can create, edit and tombstone them; a child device (or
+//     an offline cold start with no session) gets a read-only schedule;
+//   * the local cache always renders after leaving the LAN;
+//   * "last synced" is persisted and the stale banner clears after a
+//     successful reconnect sync.
+// Offline: cached schedule renders, new writes queue in the outbox, and the
+// session token is intentionally absent (memory only), so the app comes up
+// read-only until the family passcode is re-entered.
 
-import { ENROLL_CODE_RE, newRecord, RecordError } from "./lib/core.js";
+import {
+  ENROLL_CODE_RE,
+  RecordError,
+  formatDateLabel,
+  formatZonedTime,
+  isValidCalendarDate,
+  isValidTimeZone,
+  newRecord,
+} from "./lib/core.js";
 import { createLocalStore, OutboxFullError, StorageFullError } from "./lib/store.js";
 import { createSyncClient } from "./lib/sync-client.js";
+
+// A schedule is flagged stale when it has never synced, the last successful
+// sync is old, the device is offline, or writes are still queued.
+const STALE_AFTER_MS = 15 * 60 * 1000;
 
 function errorText(err) {
   if (err instanceof OutboxFullError) return err.message;
@@ -19,8 +39,55 @@ function errorText(err) {
   return "Something went wrong.";
 }
 
+function browserTimeZone() {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return isValidTimeZone(zone) ? zone : "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+function formatSyncedAt(timestamp) {
+  if (!timestamp) return "";
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
+      new Date(timestamp)
+    );
+  } catch {
+    return new Date(timestamp).toISOString();
+  }
+}
+
 export function boot() {
-  const el = (id) => document.getElementById(id);
+  const el = (id) => (typeof document !== "undefined" && document.getElementById ? document.getElementById(id) : null);
+  const val = (id) => {
+    const node = el(id);
+    return node && typeof node.value === "string" ? node.value.trim() : "";
+  };
+  // Distinguishes a missing control (older shell/test harness) from an empty
+  // one, so editing can genuinely clear an optional field.
+  const field = (id, fallback = "") => (el(id) ? val(id) : fallback);
+  const checked = (id) => {
+    const node = el(id);
+    return Boolean(node && node.checked === true);
+  };
+  const setText = (id, text) => {
+    const node = el(id);
+    if (node) node.textContent = text;
+  };
+  const setHidden = (id, hidden) => {
+    const node = el(id);
+    if (node) node.hidden = hidden;
+  };
+  const fill = (id, value) => {
+    const node = el(id);
+    if (node) node.value = value === undefined || value === null ? "" : String(value);
+  };
+  const on = (id, type, handler) => {
+    const node = el(id);
+    if (node) node.addEventListener(type, handler);
+  };
 
   const store = createLocalStore({ storage: window.localStorage });
   const sync = createSyncClient({
@@ -29,33 +96,39 @@ export function boot() {
     baseUrl: typeof location !== "undefined" ? location.origin : "",
   });
 
+  // Only one itinerary record is being edited at a time (the forms are on one
+  // device). Creating a new record clears this; saving reuses the id/version.
+  let editing = null;
+
   // Service worker registration is only possible in a secure context
   // (trusted HTTPS, or loopback during development). On plain LAN HTTP we
   // show the documented explanation instead of pretending offline works.
   if (window.isSecureContext && "serviceWorker" in window.navigator) {
     window.navigator.serviceWorker.register("./sw.js", { type: "module" }).catch(() => {});
-    el("offline-note").hidden = true;
+    setHidden("offline-note", true);
   } else {
-    el("offline-note").hidden = false;
-    el("offline-note").textContent =
-      "Offline install is unavailable on this origin. A progressive web app needs a trusted HTTPS origin (see docs/travel/pwa-offline-deployment.md).";
+    setHidden("offline-note", false);
+    setText(
+      "offline-note",
+      "Offline install is unavailable on this origin. A progressive web app needs a trusted HTTPS origin (see docs/travel/pwa-offline-deployment.md)."
+    );
   }
 
   function setNetStatus() {
     const online = window.navigator.onLine === true;
-    el("net-status").textContent = online ? "Online" : "Offline — changes are queued";
+    setText("net-status", online ? "Online" : "Offline — changes are queued");
   }
 
   function setSyncStatus(text) {
-    el("sync-status").textContent = text;
+    setText("sync-status", text);
   }
 
   // A rejected write is permanent for this build (role, cap, schema or size).
   // Surface it instead of letting the optimistic local copy look synced.
   function reportSyncResult(result) {
     render();
-    if (!result.ok) {
-      setSyncStatus(result.offline ? "Offline — change queued" : errorText(result));
+    if (!result || !result.ok) {
+      setSyncStatus(result && result.offline ? "Offline — change queued" : errorText(result));
       return;
     }
     if (Array.isArray(result.rejected) && result.rejected.length > 0) {
@@ -69,40 +142,280 @@ export function boot() {
     return "Not signed in — cached data is read-only until you sign in";
   }
 
+  // --- schedule freshness ---------------------------------------------------
+
+  function scheduleState() {
+    const last = store.getLastSyncedAt();
+    const queued = store.outbox().length;
+    const online = window.navigator.onLine === true;
+    const signedIn = sync.hasSession();
+    const age = last === null ? Infinity : Date.now() - last;
+    const stale = last === null || age > STALE_AFTER_MS || !online || queued > 0;
+    return { last, queued, online, signedIn, stale };
+  }
+
+  function renderSyncMeta() {
+    const state = scheduleState();
+    const enrolled = Boolean(store.getDeviceId());
+    setHidden("last-synced", !enrolled);
+    setText(
+      "last-synced",
+      state.last === null ? "Never synced on this device" : `Last synced ${formatSyncedAt(state.last)}`
+    );
+    if (!enrolled || !state.stale) {
+      setText("stale-note", "");
+      setHidden("stale-note", true);
+    } else {
+      let text;
+      if (state.last === null) text = "Showing saved data — this device has not synced yet.";
+      else if (state.queued > 0) text = `${state.queued} unsynced change(s) — showing saved data until the next sync.`;
+      else if (!state.online) text = "Offline — showing saved data. Reconnect and sync to refresh.";
+      else text = "Showing saved data — sync to refresh.";
+      setText("stale-note", text);
+      setHidden("stale-note", false);
+    }
+    setHidden("sync-now", !enrolled || !state.signedIn);
+  }
+
+  // --- itinerary rendering --------------------------------------------------
+
+  function addText(parent, tagName, text, className) {
+    const node = document.createElement(tagName);
+    if (className) node.className = className;
+    node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function makeButton(label, handler, record, action) {
+    const button = document.createElement("button");
+    button.setAttribute("type", "button");
+    if (record) {
+      button.setAttribute("data-record-id", record.id);
+      button.setAttribute("data-record-type", record.type);
+      button.setAttribute("data-action", action);
+    }
+    button.textContent = label;
+    button.addEventListener("click", handler);
+    return button;
+  }
+
+  function addActionRow(parent, record, type) {
+    const row = document.createElement("div");
+    row.className = "record-actions";
+    row.appendChild(makeButton("Edit", () => startEdit(type, record), record, "edit"));
+    if (type !== "trip") row.appendChild(makeButton("Delete", () => deleteRecord(record), record, "delete"));
+    parent.appendChild(row);
+  }
+
+  function safeDateLabel(date) {
+    try {
+      return formatDateLabel(date, { locale: "en-US" });
+    } catch {
+      return date;
+    }
+  }
+
+  function recordTimeZone(fields, trip) {
+    return fields.timeZone || (trip && trip.fields.timeZone) || "";
+  }
+
+  function activityTimeLabel(fields, trip) {
+    const timeZone = recordTimeZone(fields, trip);
+    if (!fields.startTime) return "Anytime";
+    if (!isValidTimeZone(timeZone) || !isValidCalendarDate(fields.date)) return fields.startTime;
+    try {
+      const start = formatZonedTime({
+        date: fields.date,
+        time: fields.startTime,
+        timeZone,
+        locale: "en-US",
+      });
+      let label = start.label;
+      if (fields.endTime) {
+        const end = formatZonedTime({
+          date: fields.date,
+          time: fields.endTime,
+          timeZone,
+          locale: "en-US",
+        });
+        label += ` – ${end.label}`;
+      }
+      return start.offsetLabel ? `${label} (${start.offsetLabel})` : label;
+    } catch {
+      return fields.startTime;
+    }
+  }
+
+  function meetingTimeLabel(fields, trip) {
+    const timeZone = recordTimeZone(fields, trip);
+    if (!fields.time) return "";
+    if (!isValidTimeZone(timeZone)) return fields.time;
+    if (!isValidCalendarDate(fields.date)) return `${fields.time} (${timeZone})`;
+    try {
+      const formatted = formatZonedTime({
+        date: fields.date,
+        time: fields.time,
+        timeZone,
+        locale: "en-US",
+      });
+      return formatted.offsetLabel ? `${formatted.label} (${formatted.offsetLabel})` : formatted.label;
+    } catch {
+      return fields.time;
+    }
+  }
+
+  function renderItinerary(section, trip, canEdit) {
+    const days = store.listRecords("itinerary-day", { tripId: trip.id });
+    const activities = store.listRecords("itinerary-activity", { tripId: trip.id });
+    const meetings = store.listRecords("meeting-point", { tripId: trip.id });
+
+    const dayByDate = new Map();
+    for (const day of days) dayByDate.set(day.fields.date, day);
+    const dates = new Set(dayByDate.keys());
+    for (const activity of activities) dates.add(activity.fields.date);
+    const orderedDates = [...dates].sort();
+
+    if (orderedDates.length === 0 && meetings.length === 0) {
+      addText(section, "p", "No itinerary saved yet.", "itinerary-empty");
+      return;
+    }
+
+    const itinerary = document.createElement("div");
+    itinerary.className = "itinerary";
+
+    for (const date of orderedDates) {
+      const day = dayByDate.get(date) || null;
+      const box = document.createElement("section");
+      box.className = "itinerary-day";
+      const zone = (day && day.fields.timeZone) || trip.fields.timeZone || "";
+      const heading = document.createElement("h4");
+      heading.textContent = `${safeDateLabel(date)}${zone ? ` · ${zone}` : ""}`;
+      box.appendChild(heading);
+
+      if (day) {
+        if (day.fields.title) addText(box, "p", day.fields.title, "day-title");
+        if (day.fields.notes) addText(box, "p", day.fields.notes, "day-notes");
+        if (canEdit) addActionRow(box, day, "itinerary-day");
+      }
+
+      const items = activities
+        .filter((activity) => activity.fields.date === date)
+        .sort(
+          (a, b) =>
+            String(a.fields.startTime || "99:99").localeCompare(String(b.fields.startTime || "99:99")) ||
+            String(a.fields.title).localeCompare(String(b.fields.title))
+        );
+      const list = document.createElement("ul");
+      list.className = "activities";
+      if (items.length === 0) {
+        const empty = document.createElement("li");
+        empty.textContent = "No activities for this day.";
+        list.appendChild(empty);
+      }
+      for (const activity of items) {
+        const li = document.createElement("li");
+        li.className = "activity";
+        const summary = [activityTimeLabel(activity.fields, trip), activity.fields.title];
+        if (activity.fields.location) summary.push(activity.fields.location);
+        if (activity.fields.address) summary.push(activity.fields.address);
+        li.textContent = summary.filter(Boolean).join(" — ");
+        if (activity.fields.notes) addText(li, "p", activity.fields.notes, "activity-notes");
+        if (canEdit) addActionRow(li, activity, "itinerary-activity");
+        list.appendChild(li);
+      }
+      box.appendChild(list);
+      itinerary.appendChild(box);
+    }
+
+    if (meetings.length > 0) {
+      const box = document.createElement("section");
+      box.className = "itinerary-meetings";
+      addText(box, "h4", "Meeting points");
+      meetings.sort(
+        (a, b) =>
+          Number(b.fields.emergency) - Number(a.fields.emergency) ||
+          String(a.fields.date || "").localeCompare(String(b.fields.date || "")) ||
+          String(a.fields.time || "").localeCompare(String(b.fields.time || "")) ||
+          String(a.fields.label).localeCompare(String(b.fields.label))
+      );
+      const list = document.createElement("ul");
+      for (const meeting of meetings) {
+        const li = document.createElement("li");
+        li.className = meeting.fields.emergency ? "meeting emergency" : "meeting";
+        const summary = [];
+        if (meeting.fields.emergency) summary.push("EMERGENCY");
+        summary.push(meeting.fields.label);
+        const when = meetingTimeLabel(meeting.fields, trip);
+        if (when) summary.push(when);
+        if (meeting.fields.address) summary.push(meeting.fields.address);
+        li.textContent = summary.join(" · ");
+        if (meeting.fields.instructions) {
+          addText(li, "p", meeting.fields.instructions, "meeting-instructions");
+        }
+        if (canEdit) addActionRow(li, meeting, "meeting-point");
+        list.appendChild(li);
+      }
+      box.appendChild(list);
+      itinerary.appendChild(box);
+    }
+
+    section.appendChild(itinerary);
+  }
+
   function render() {
     const deviceId = store.getDeviceId();
-    el("enroll-section").hidden = Boolean(deviceId);
-    el("passcode-section").hidden = !deviceId || sync.hasSession();
-    el("trips-section").hidden = !deviceId;
-    el("compose-section").hidden = !deviceId;
-    el("session-status").textContent = sessionStatusText();
+    const canEdit = sync.sessionRole() === "parent";
+    setHidden("enroll-section", Boolean(deviceId));
+    setHidden("passcode-section", !deviceId || sync.hasSession());
+    setHidden("trips-section", !deviceId);
+    setHidden("compose-section", !deviceId);
+    setHidden("trip-form", !canEdit);
+    setHidden("itinerary-forms", !deviceId || !canEdit);
+    setText("session-status", sessionStatusText());
     setNetStatus();
+
+    setText(
+      "schedule-mode",
+      canEdit ? "" : "Read-only schedule — a parent device can change the itinerary."
+    );
+    setHidden("schedule-mode", !deviceId || canEdit);
 
     const trips = store.listRecords("trip");
     const container = el("trips");
-    container.replaceChildren();
-    if (trips.length === 0) {
-      const empty = document.createElement("p");
-      empty.textContent = deviceId ? "No trips yet." : "";
-      container.appendChild(empty);
+    if (container) {
+      container.replaceChildren();
+      if (trips.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = deviceId ? "No trips yet." : "";
+        container.appendChild(empty);
+      }
     }
-    const tripSelect = el("entry-trip");
-    tripSelect.replaceChildren();
+
+    const selects = [el("entry-trip"), el("day-trip"), el("activity-trip"), el("meeting-trip")].filter(Boolean);
+    for (const select of selects) select.replaceChildren();
+
     for (const trip of trips) {
       const section = document.createElement("section");
       section.className = "trip";
 
-      const title = document.createElement("h3");
-      title.textContent = trip.fields.title;
-      section.appendChild(title);
+      addText(section, "h3", trip.fields.title);
+      const metaParts = [];
+      if (trip.fields.destination) metaParts.push(trip.fields.destination);
+      if (trip.fields.startDate) metaParts.push(trip.fields.startDate);
+      if (metaParts.length > 0) addText(section, "p", metaParts.join(" · "), "trip-meta");
+      if (trip.fields.timeZone) addText(section, "p", `Local time zone: ${trip.fields.timeZone}`, "trip-meta");
+      if (trip.fields.emergencyInstructions) {
+        addText(
+          section,
+          "p",
+          `Emergency meeting instructions: ${trip.fields.emergencyInstructions}`,
+          "emergency-instructions"
+        );
+      }
+      if (canEdit) addActionRow(section, trip, "trip");
 
-      const meta = document.createElement("p");
-      meta.className = "trip-meta";
-      const parts = [];
-      if (trip.fields.destination) parts.push(trip.fields.destination);
-      if (trip.fields.startDate) parts.push(trip.fields.startDate);
-      meta.textContent = parts.join(" · ");
-      section.appendChild(meta);
+      renderItinerary(section, trip, canEdit);
 
       const list = document.createElement("ul");
       for (const entry of store.listRecords("journal-entry", { tripId: trip.id })) {
@@ -115,23 +428,27 @@ export function boot() {
         li.textContent = `${item.fields.packed ? "✔" : "◻"} ${item.fields.label}`;
         list.appendChild(li);
       }
-      section.appendChild(list);
-      container.appendChild(section);
+      if (list.children.length > 0) section.appendChild(list);
+      if (container) container.appendChild(section);
 
-      const option = document.createElement("option");
-      option.setAttribute("value", trip.id);
-      option.textContent = trip.fields.title;
-      tripSelect.appendChild(option);
+      for (const select of selects) {
+        const option = document.createElement("option");
+        option.setAttribute("value", trip.id);
+        option.textContent = trip.fields.title;
+        select.appendChild(option);
+      }
     }
+
     const queued = store.outbox().length;
     if (queued > 0) setSyncStatus(`${queued} change(s) queued for sync`);
     else setSyncStatus(sync.hasSession() ? "All changes synced" : "");
+    renderSyncMeta();
   }
 
-  function makeRecord(type, fields, existing) {
+  function buildRecord(type, fields, existing) {
     return newRecord({
       type,
-      id: crypto.randomUUID(),
+      id: existing ? existing.id : crypto.randomUUID(),
       fields,
       version: (existing ? existing.version : 0) + 1,
       updatedAt: Date.now(),
@@ -140,114 +457,344 @@ export function boot() {
     });
   }
 
+  async function syncNow() {
+    if (!sync.hasSession()) {
+      setSyncStatus("Sign in to sync.");
+      return { ok: false, reason: "needs_session" };
+    }
+    try {
+      const result = await sync.syncOnce();
+      if (result && result.ok) store.setLastSyncedAt(Date.now());
+      reportSyncResult(result);
+      return result;
+    } catch (err) {
+      setSyncStatus(errorText(err));
+      return { ok: false, reason: "sync_error" };
+    }
+  }
+
   // Save locally (cache + offline outbox), then sync if we have a session.
   async function saveOfflineFirst(record, noteId) {
     try {
       store.upsert(record);
       store.enqueue(record);
     } catch (err) {
-      el(noteId).textContent = errorText(err);
+      setText(noteId, errorText(err));
       render();
-      return;
+      return false;
     }
     render();
     if (sync.hasSession()) {
-      try {
-        const result = await sync.syncOnce();
-        reportSyncResult(result);
-      } catch (err) {
-        setSyncStatus(errorText(err));
-      }
-    } else {
-      el(noteId).textContent = "Saved offline — sign in to sync";
-      setSyncStatus(window.navigator.onLine === false ? "Offline — change queued" : "Saved locally — sign in to sync");
+      const result = await syncNow();
+      return Boolean(result && result.ok);
     }
+    setText(noteId, "Saved offline — sign in to sync");
+    setSyncStatus(window.navigator.onLine === false ? "Offline — change queued" : "Saved locally — sign in to sync");
+    return true;
   }
 
-  el("enroll-form").addEventListener("submit", async (event) => {
+  function startEdit(type, record) {
+    if (sync.sessionRole() !== "parent") {
+      setText("itinerary-note", "Only a parent device can edit the itinerary.");
+      return;
+    }
+    editing = { type, record };
+    const fields = record.fields;
+    if (type === "trip") {
+      fill("trip-title", fields.title);
+      fill("trip-destination", fields.destination || "");
+      fill("trip-start", fields.startDate || "");
+      fill("trip-timezone", fields.timeZone || "");
+      fill("trip-emergency", fields.emergencyInstructions || "");
+      setText("trip-note", "Editing this trip — save to update.");
+    } else if (type === "itinerary-day") {
+      fill("day-trip", fields.tripId);
+      fill("day-date", fields.date);
+      fill("day-timezone", fields.timeZone);
+      fill("day-title", fields.title || "");
+      fill("day-notes", fields.notes || "");
+      setText("day-note", "Editing this day — save to update.");
+    } else if (type === "itinerary-activity") {
+      fill("activity-trip", fields.tripId);
+      fill("activity-date", fields.date);
+      fill("activity-timezone", fields.timeZone);
+      fill("activity-title", fields.title);
+      fill("activity-start", fields.startTime || "");
+      fill("activity-end", fields.endTime || "");
+      fill("activity-location", fields.location || "");
+      fill("activity-address", fields.address || "");
+      fill("activity-notes", fields.notes || "");
+      setText("activity-note", "Editing this activity — save to update.");
+    } else if (type === "meeting-point") {
+      fill("meeting-trip", fields.tripId);
+      fill("meeting-label", fields.label);
+      fill("meeting-date", fields.date || "");
+      fill("meeting-time", fields.time || "");
+      fill("meeting-timezone", fields.timeZone);
+      fill("meeting-address", fields.address || "");
+      fill("meeting-instructions", fields.instructions || "");
+      const emergency = el("meeting-emergency");
+      if (emergency) emergency.checked = fields.emergency === true;
+      setText("meeting-note", "Editing this meeting point — save to update.");
+    }
+    setText("itinerary-note", "Editing a saved item — save to update.");
+  }
+
+  async function deleteRecord(record) {
+    if (sync.sessionRole() !== "parent") {
+      setText("itinerary-note", "Only a parent device can delete itinerary items.");
+      return;
+    }
+    if (editing && editing.record && editing.record.id === record.id) editing = null;
+    const tombstone = {
+      ...record,
+      version: record.version + 1,
+      updatedAt: Date.now(),
+      updatedBy: store.getDeviceId(),
+      deleted: true,
+    };
+    const saved = await saveOfflineFirst(tombstone, "itinerary-note");
+    if (saved) setText("itinerary-note", "Deleted — the tombstone syncs to every device.");
+  }
+
+  // --- handlers -------------------------------------------------------------
+
+  on("enroll-form", "submit", async (event) => {
     event.preventDefault();
-    const code = el("enroll-code").value.trim();
-    const deviceName = el("device-name").value.trim();
-    el("enroll-error").textContent = "";
+    const code = val("enroll-code");
+    const deviceName = val("device-name");
+    setText("enroll-error", "");
     if (!ENROLL_CODE_RE.test(code)) {
-      el("enroll-error").textContent = "Enrollment code looks wrong — it starts with TRV-.";
+      setText("enroll-error", "Enrollment code looks wrong — it starts with TRV-.");
       return;
     }
     if (deviceName.length < 1 || deviceName.length > 60) {
-      el("enroll-error").textContent = "Pick a device name (1-60 characters).";
+      setText("enroll-error", "Pick a device name (1-60 characters).");
       return;
     }
     try {
       const result = await sync.enrollDevice({ code, deviceName });
       if (!result.ok) {
-        el("enroll-error").textContent = `Enrollment refused: ${result.reason}`;
+        setText("enroll-error", `Enrollment refused: ${result.reason}`);
         return;
       }
     } catch {
-      el("enroll-error").textContent = "Enrollment needs the home network — try again when online.";
+      setText("enroll-error", "Enrollment needs the home network — try again when online.");
       return;
     }
     render();
   });
 
-  el("passcode-form").addEventListener("submit", async (event) => {
+  on("passcode-form", "submit", async (event) => {
     event.preventDefault();
-    const passcode = el("passcode-input").value;
-    el("passcode-input").value = "";
+    const passcode = val("passcode-input");
+    fill("passcode-input", "");
     if (!passcode) return;
     try {
       const result = await sync.authenticate({ passcode });
       if (!result.ok) {
-        el("session-status").textContent = "Sign-in refused — check the family passcode.";
+        setText("session-status", "Sign-in refused — check the family passcode.");
         return;
       }
-      const synced = await sync.syncOnce();
-      reportSyncResult(synced);
+      await syncNow();
     } catch {
       setSyncStatus("Offline — cached data is shown, sign-in will work when back online.");
       render();
     }
   });
 
-  el("entry-form").addEventListener("submit", async (event) => {
+  on("entry-form", "submit", async (event) => {
     event.preventDefault();
-    const text = el("entry-text").value.trim();
-    const tripId = el("entry-trip").value;
-    el("entry-note").textContent = "";
+    const text = val("entry-text");
+    const tripId = val("entry-trip");
+    setText("entry-note", "");
     if (!text) {
-      el("entry-note").textContent = "Write something first.";
+      setText("entry-note", "Write something first.");
       return;
     }
     if (!tripId) {
-      el("entry-note").textContent = "Create a trip first.";
+      setText("entry-note", "Create a trip first.");
       return;
     }
-    const record = makeRecord("journal-entry", { tripId, text, at: Date.now() }, null);
-    el("entry-text").value = "";
+    const record = buildRecord("journal-entry", { tripId, text, at: Date.now() }, null);
+    fill("entry-text", "");
     await saveOfflineFirst(record, "entry-note");
   });
 
-  el("trip-form").addEventListener("submit", async (event) => {
+  on("trip-form", "submit", async (event) => {
     event.preventDefault();
-    const title = el("trip-title").value.trim();
-    el("trip-note").textContent = "";
+    setText("trip-note", "");
+    const title = val("trip-title");
     if (!title) {
-      el("trip-note").textContent = "A trip needs a title.";
+      setText("trip-note", "A trip needs a title.");
       return;
     }
     if (sync.sessionRole() !== "parent") {
-      el("trip-note").textContent = "Only a parent device can create trips.";
+      setText("trip-note", "Only a parent device can create trips.");
       return;
     }
-    const record = makeRecord("trip", {
+    const existing = editing && editing.type === "trip" ? editing.record : null;
+    const fields = {
       title,
-      destination: el("trip-destination").value.trim(),
-      startDate: el("trip-start").value.trim(),
-      notes: "",
-    }, null);
-    el("trip-title").value = "";
-    await saveOfflineFirst(record, "trip-note");
+      destination: val("trip-destination"),
+      startDate: val("trip-start"),
+      notes: existing ? existing.fields.notes || "" : "",
+      timeZone: field("trip-timezone", existing ? existing.fields.timeZone || "" : ""),
+      emergencyInstructions: field(
+        "trip-emergency",
+        existing ? existing.fields.emergencyInstructions || "" : ""
+      ),
+    };
+    const record = buildRecord("trip", fields, existing);
+    fill("trip-title", "");
+    fill("trip-destination", "");
+    fill("trip-start", "");
+    fill("trip-timezone", "");
+    fill("trip-emergency", "");
+    if (editing && editing.type === "trip") editing = null;
+    const saved = await saveOfflineFirst(record, "trip-note");
+    if (saved) setText("trip-note", existing ? "Trip updated." : "Trip created.");
   });
+
+  on("day-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("day-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("day-note", "Only a parent device can edit the itinerary.");
+      return;
+    }
+    const existing = editing && editing.type === "itinerary-day" ? editing.record : null;
+    const tripId = val("day-trip") || (existing ? existing.fields.tripId : "");
+    if (!tripId) {
+      setText("day-note", "Create a trip first.");
+      return;
+    }
+    const trip = store.getRecord(tripId);
+    const date = val("day-date") || (existing ? existing.fields.date : "");
+    const timeZone =
+      val("day-timezone") ||
+      (existing ? existing.fields.timeZone : "") ||
+      (trip && trip.fields.timeZone) ||
+      browserTimeZone();
+    const fields = {
+      tripId,
+      date,
+      timeZone,
+      title: val("day-title"),
+      notes: val("day-notes"),
+    };
+    const record = buildRecord("itinerary-day", fields, existing);
+    fill("day-date", "");
+    fill("day-title", "");
+    fill("day-notes", "");
+    if (editing && editing.type === "itinerary-day") editing = null;
+    const saved = await saveOfflineFirst(record, "day-note");
+    if (saved) setText("day-note", existing ? "Day updated." : "Day saved.");
+  });
+
+  on("activity-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("activity-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("activity-note", "Only a parent device can edit the itinerary.");
+      return;
+    }
+    const existing = editing && editing.type === "itinerary-activity" ? editing.record : null;
+    const tripId = val("activity-trip") || (existing ? existing.fields.tripId : "");
+    if (!tripId) {
+      setText("activity-note", "Create a trip first.");
+      return;
+    }
+    const trip = store.getRecord(tripId);
+    const date = val("activity-date") || (existing ? existing.fields.date : "");
+    const timeZone =
+      val("activity-timezone") ||
+      (existing ? existing.fields.timeZone : "") ||
+      (trip && trip.fields.timeZone) ||
+      browserTimeZone();
+    const fields = {
+      tripId,
+      date,
+      timeZone,
+      title: val("activity-title"),
+      startTime: val("activity-start"),
+      endTime: val("activity-end"),
+      location: val("activity-location"),
+      address: val("activity-address"),
+      notes: val("activity-notes"),
+    };
+    const record = buildRecord("itinerary-activity", fields, existing);
+    fill("activity-title", "");
+    fill("activity-date", "");
+    fill("activity-start", "");
+    fill("activity-end", "");
+    fill("activity-location", "");
+    fill("activity-address", "");
+    fill("activity-notes", "");
+    if (editing && editing.type === "itinerary-activity") editing = null;
+    const saved = await saveOfflineFirst(record, "activity-note");
+    if (saved) setText("activity-note", existing ? "Activity updated." : "Activity saved.");
+  });
+
+  on("meeting-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("meeting-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("meeting-note", "Only a parent device can edit the itinerary.");
+      return;
+    }
+    const existing = editing && editing.type === "meeting-point" ? editing.record : null;
+    const tripId = val("meeting-trip") || (existing ? existing.fields.tripId : "");
+    if (!tripId) {
+      setText("meeting-note", "Create a trip first.");
+      return;
+    }
+    const trip = store.getRecord(tripId);
+    const timeZone =
+      val("meeting-timezone") ||
+      (existing ? existing.fields.timeZone : "") ||
+      (trip && trip.fields.timeZone) ||
+      browserTimeZone();
+    const fields = {
+      tripId,
+      label: val("meeting-label"),
+      date: val("meeting-date"),
+      time: val("meeting-time"),
+      timeZone,
+      address: val("meeting-address"),
+      instructions: val("meeting-instructions"),
+      emergency: checked("meeting-emergency"),
+    };
+    const record = buildRecord("meeting-point", fields, existing);
+    fill("meeting-label", "");
+    fill("meeting-date", "");
+    fill("meeting-time", "");
+    fill("meeting-address", "");
+    fill("meeting-instructions", "");
+    fill("meeting-emergency", "");
+    const emergency = el("meeting-emergency");
+    if (emergency) emergency.checked = false;
+    if (editing && editing.type === "meeting-point") editing = null;
+    const saved = await saveOfflineFirst(record, "meeting-note");
+    if (saved) setText("meeting-note", existing ? "Meeting point updated." : "Meeting point saved.");
+  });
+
+  on("sync-now", "click", async () => {
+    await syncNow();
+  });
+
+  // Keep the online/offline label and stale banner live without requiring a
+  // reload. The Node DOM harness has no window.addEventListener, so guard it.
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("online", () => {
+      setNetStatus();
+      render();
+    });
+    window.addEventListener("offline", () => {
+      setNetStatus();
+      render();
+    });
+  }
 
   render();
 }

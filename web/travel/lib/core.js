@@ -39,11 +39,181 @@ export class RecordError extends Error {
 
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export const RECORD_TYPES = ["trip", "journal-entry", "packing-item"];
+// Itinerary records are additive within schema v1. Older builds quarantine a
+// type they do not know (fail closed) instead of merging it, so a new type
+// cannot corrupt an older device's cache. SCHEMA_VERSION stays 1 because the
+// envelope and merge rules did not change.
+export const RECORD_TYPES = [
+  "trip",
+  "journal-entry",
+  "packing-item",
+  "itinerary-day",
+  "itinerary-activity",
+  "meeting-point",
+];
 
 export function isValidId(id) {
   return typeof id === "string" && ID_RE.test(id);
+}
+
+// --- local date / time / time-zone helpers ---------------------------------
+// Itinerary times are stored as wall-clock date + time + IANA zone, never as
+// a UTC instant. A wall clock is what a traveller reads on a ticket; keeping
+// it verbatim means a device in another zone still shows the local time. The
+// resolver below only computes the UTC instant/offset for display and DST
+// warnings.
+
+export function isValidCalendarDate(value) {
+  if (typeof value !== "string" || !DATE_RE.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  // Keep the year in the range where Date.UTC does not apply its 1900 offset.
+  if (year < 1000 || year > 9999) return false;
+  if (month < 1 || month > 12) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day >= 1 && day <= daysInMonth;
+}
+
+// Bounded cache: a hostile sync could otherwise grow this map without limit.
+const TIME_ZONE_CACHE = new Map();
+export function isValidTimeZone(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 64) return false;
+  // Named IANA zones only. Newer engines also accept bare offsets ("+05:30");
+  // those would make DST and the stored wall clock ambiguous, so refuse them.
+  if (!/^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(value)) return false;
+  if (TIME_ZONE_CACHE.has(value)) return TIME_ZONE_CACHE.get(value);
+  let ok = false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    ok = true;
+  } catch {
+    ok = false;
+  }
+  if (TIME_ZONE_CACHE.size >= 500) TIME_ZONE_CACHE.clear();
+  TIME_ZONE_CACHE.set(value, ok);
+  return ok;
+}
+
+const ZONE_FORMATTER_CACHE = new Map();
+function zonePartsFormatter(timeZone) {
+  let formatter = ZONE_FORMATTER_CACHE.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    if (ZONE_FORMATTER_CACHE.size >= 200) ZONE_FORMATTER_CACHE.clear();
+    ZONE_FORMATTER_CACHE.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+function zonedParts(instantMs, timeZone) {
+  const parts = {};
+  for (const part of zonePartsFormatter(timeZone).formatToParts(new Date(instantMs))) {
+    if (part.type !== "literal") parts[part.type] = Number(part.value);
+  }
+  return parts;
+}
+
+// Resolve a wall clock in an IANA zone to a UTC instant. Status is:
+//   "unique"      — one instant (normal case)
+//   "ambiguous"   — two instants (DST fall-back hour); the earlier wins
+//   "nonexistent" — no instant (DST spring-forward gap); exposed to the UI so
+//                   it can warn instead of silently shifting the time.
+export function resolveZonedWallTime({ date, time = "00:00", timeZone }) {
+  if (!isValidCalendarDate(date)) throw new RecordError("invalid_date", date);
+  if (typeof time !== "string" || !TIME_RE.test(time)) throw new RecordError("invalid_time", time);
+  if (!isValidTimeZone(timeZone)) throw new RecordError("invalid_time_zone", timeZone);
+
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const matches = [];
+  // UTC offsets span -12:00..+14:00 (and half/quarter-hour zones exist), so a
+  // 15-minute scan finds every candidate and stays independent of the host
+  // machine's own time zone.
+  for (let offsetMinutes = -14 * 60; offsetMinutes <= 14 * 60; offsetMinutes += 15) {
+    const instant = desired - offsetMinutes * 60 * 1000;
+    const p = zonedParts(instant, timeZone);
+    if (
+      p.year === year &&
+      p.month === month &&
+      p.day === day &&
+      p.hour === hour &&
+      p.minute === minute &&
+      p.second === 0
+    ) {
+      if (!matches.some((candidate) => candidate.instant === instant)) matches.push({ instant, offsetMinutes });
+    }
+  }
+  matches.sort((a, b) => a.instant - b.instant);
+  const status = matches.length === 0 ? "nonexistent" : matches.length > 1 ? "ambiguous" : "unique";
+  return {
+    status,
+    date,
+    time,
+    timeZone,
+    instant: matches.length > 0 ? matches[0].instant : null,
+    offsetMinutes: matches.length > 0 ? matches[0].offsetMinutes : null,
+    alternates: matches.slice(1),
+  };
+}
+
+export function formatUtcOffset(offsetMinutes) {
+  if (typeof offsetMinutes !== "number" || !Number.isInteger(offsetMinutes)) return "";
+  const sign = offsetMinutes < 0 ? "-" : "+";
+  const absolute = Math.abs(offsetMinutes);
+  const hours = String(Math.floor(absolute / 60)).padStart(2, "0");
+  const minutes = String(absolute % 60).padStart(2, "0");
+  return `UTC${sign}${hours}:${minutes}`;
+}
+
+// Human-readable local time for the UI. `label` is the wall-clock time in the
+// destination zone, not the device's zone. A DST gap/overlap is stated
+// explicitly so an itinerary can never quietly show the wrong hour.
+export function formatZonedTime({ date, time, timeZone, locale = "en-US" }) {
+  const resolved = resolveZonedWallTime({ date, time, timeZone });
+  if (resolved.status === "nonexistent") {
+    return {
+      ...resolved,
+      label: `${time} (does not exist in ${timeZone} — clocks spring forward)`,
+      offsetLabel: "",
+    };
+  }
+  const label = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(resolved.instant));
+  const note =
+    resolved.status === "ambiguous" ? ` (ambiguous — clocks fall back at ${timeZone})` : "";
+  return {
+    ...resolved,
+    label: `${label}${note}`,
+    offsetLabel: formatUtcOffset(resolved.offsetMinutes),
+  };
+}
+
+export function formatDateLabel(date, { locale = "en-US" } = {}) {
+  if (!isValidCalendarDate(date)) throw new RecordError("invalid_date", date);
+  const [year, month, day] = date.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC", // date-only value: never shift across the device's zone
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 export function recordBytes(record) {
@@ -66,6 +236,30 @@ function str(value, { label, required, max }) {
   if (value.length > max) throw new RecordError("invalid_fields", `${label} longer than ${max} chars`);
 }
 
+function requiredTimeZone(fields) {
+  if (!isValidTimeZone(fields.timeZone)) throw new RecordError("invalid_time_zone", fields.timeZone);
+}
+
+function optionalTimeZone(fields) {
+  if (fields.timeZone === undefined || fields.timeZone === null || fields.timeZone === "") return;
+  if (!isValidTimeZone(fields.timeZone)) throw new RecordError("invalid_time_zone", fields.timeZone);
+}
+
+function requiredDate(fields) {
+  if (!isValidCalendarDate(fields.date)) throw new RecordError("invalid_date", fields.date);
+}
+
+function optionalDate(fields) {
+  if (fields.date === undefined || fields.date === null || fields.date === "") return;
+  if (!isValidCalendarDate(fields.date)) throw new RecordError("invalid_date", fields.date);
+}
+
+function optionalTime(fields, key) {
+  const value = fields[key];
+  if (value === undefined || value === null || value === "") return;
+  if (typeof value !== "string" || !TIME_RE.test(value)) throw new RecordError("invalid_time", value);
+}
+
 function validateFields(type, fields) {
   if (type === "trip") {
     str(fields.title, { label: "title", required: true, max: 120 });
@@ -73,7 +267,9 @@ function validateFields(type, fields) {
     if (fields.startDate !== undefined && fields.startDate !== "" && !DATE_RE.test(fields.startDate)) {
       throw new RecordError("invalid_fields", "startDate must be YYYY-MM-DD");
     }
+    optionalTimeZone(fields);
     str(fields.notes, { label: "notes", required: false, max: 2000 });
+    str(fields.emergencyInstructions, { label: "emergencyInstructions", required: false, max: 2000 });
     return;
   }
   if (type === "journal-entry") {
@@ -88,6 +284,42 @@ function validateFields(type, fields) {
     if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
     str(fields.label, { label: "label", required: true, max: 200 });
     if (typeof fields.packed !== "boolean") throw new RecordError("invalid_fields", "packed must be boolean");
+    return;
+  }
+  if (type === "itinerary-day") {
+    if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
+    requiredDate(fields);
+    requiredTimeZone(fields);
+    str(fields.title, { label: "title", required: false, max: 120 });
+    str(fields.notes, { label: "notes", required: false, max: 2000 });
+    return;
+  }
+  if (type === "itinerary-activity") {
+    if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
+    requiredDate(fields);
+    requiredTimeZone(fields);
+    str(fields.title, { label: "title", required: true, max: 160 });
+    optionalTime(fields, "startTime");
+    optionalTime(fields, "endTime");
+    if (fields.startTime && fields.endTime && fields.endTime < fields.startTime) {
+      throw new RecordError("invalid_fields", "endTime must not be before startTime");
+    }
+    str(fields.location, { label: "location", required: false, max: 160 });
+    str(fields.address, { label: "address", required: false, max: 300 });
+    str(fields.notes, { label: "notes", required: false, max: 2000 });
+    return;
+  }
+  if (type === "meeting-point") {
+    if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
+    requiredTimeZone(fields);
+    optionalDate(fields);
+    optionalTime(fields, "time");
+    str(fields.label, { label: "label", required: true, max: 120 });
+    str(fields.address, { label: "address", required: false, max: 300 });
+    str(fields.instructions, { label: "instructions", required: false, max: 2000 });
+    if (typeof fields.emergency !== "boolean") {
+      throw new RecordError("invalid_fields", "emergency must be boolean");
+    }
     return;
   }
   throw new RecordError("unknown_type", type);

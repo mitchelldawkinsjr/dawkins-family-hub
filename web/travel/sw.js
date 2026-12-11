@@ -7,7 +7,9 @@
 // Requires a secure context (trusted HTTPS origin, or loopback in
 // development) — see docs/travel/pwa-offline-deployment.md.
 
-export const SW_VERSION = "dfh-travel-precache-1";
+// Bump when any precached shell asset changes, so activate() retires the old
+// cache instead of serving a stale app after an update.
+export const SW_VERSION = "dfh-travel-precache-2";
 
 export const PRECACHE_URLS = [
   "./",

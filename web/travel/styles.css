@@ -11,5 +11,22 @@ button { font: inherit; padding: 0.45rem 1rem; width: fit-content; }
 .trip { border: 1px solid #ccc; border-radius: 8px; padding: 0.6rem 0.9rem; margin-bottom: 0.8rem; }
 .trip-meta { color: #666; margin: 0.1rem 0 0.4rem; }
 .trip ul { margin: 0.2rem 0; padding-left: 1.1rem; }
-#enroll-error, #entry-note, #trip-note { color: #8a2b00; font-size: 0.9rem; }
+#enroll-error, #entry-note, #trip-note, #itinerary-note, #day-note, #activity-note, #meeting-note {
+  color: #8a2b00;
+  font-size: 0.9rem;
+}
+#last-synced { margin: 0.1rem 0; font-size: 0.85rem; color: #555; }
+#stale-note { margin: 0.3rem 0; padding: 0.45rem 0.6rem; border-left: 3px solid #b26a00; background: #fff4e0; color: #6b4300; font-size: 0.9rem; }
+#schedule-mode { color: #555; font-size: 0.9rem; }
+#sync-now { margin: 0.4rem 0; }
+.itinerary { margin: 0.6rem 0; }
+.itinerary-day, .itinerary-meetings { margin: 0.7rem 0; padding-left: 0.6rem; border-left: 2px solid #ddd; }
+.itinerary-day h4, .itinerary-meetings h4 { margin: 0.2rem 0 0.35rem; font-size: 0.95rem; }
+.day-title, .day-notes, .activity-notes, .meeting-instructions { margin: 0.15rem 0; color: #555; font-size: 0.9rem; }
+.activities { list-style: none; padding-left: 0; margin: 0.2rem 0; }
+.activity, .meeting { margin: 0.3rem 0; }
+.meeting.emergency { border-left: 3px solid #b00020; padding-left: 0.5rem; }
+.emergency-instructions { border-left: 3px solid #b00020; padding-left: 0.5rem; }
+.record-actions { display: flex; gap: 0.4rem; margin: 0.3rem 0; }
+.record-actions button { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 [hidden] { display: none !important; }
