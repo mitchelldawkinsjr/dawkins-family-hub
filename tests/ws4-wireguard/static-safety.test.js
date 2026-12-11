@@ -130,14 +130,13 @@ test("the preview exposes WS4 providers only through the guarded handler", async
   );
   assert.match(source, /path === "\/api\/operations\/tailscale\.status"/);
   assert.match(source, /path === "\/api\/operations\/tailscale\.exit\.clear"/);
-  assert.match(
-    source,
-    /path\.startsWith\("\/api\/operations\/tailscale\.exit\.use\."\)/,
-  );
+  assert.match(source, /path === "\/api\/operations\/tailscale\.exit\.select"/);
+  // Exact-id routing only: no prefix-matched operation ids.
+  assert.doesNotMatch(source, /path\.startsWith\("\/api\/operations\//);
   assert.match(source, /\^\[A-Za-z0-9\]\{1,64\}\$/);
 
   assert.match(source, /handleServicePreview/);
-  assert.match(source, /requirePreviewSession\(req, sessions, config\)/);
+  assert.match(source, /requirePreviewSession\(\s*req,\s*sessions,\s*config/);
   assert.match(source, /provider\(\{ session, now, operationId, \.\.\.args \}\)/);
   assert.match(source, /\["\/services\.js", "services\.js"/);
   assert.match(source, /\["\/services-view\.js", "services-view\.js"/);
@@ -157,11 +156,12 @@ test("the WS4 integration contract is documented next to the dashboard", async (
     "adguard.protection.enable",
     "adguard.protection.disable",
     "tailscale.status",
-    "tailscale.exit.use.<nodeKey>",
+    "tailscale.exit.select",
     "tailscale.exit.clear",
   ]) {
-    assert.match(readme, new RegExp(operation.replace(".", "\\.")), operation);
+    assert.match(readme, new RegExp(operation.replace(/\./g, "\\.")), operation);
   }
+  assert.doesNotMatch(readme, /tailscale\.exit\.use/);
   assert.match(readme, /no authentication tokens/i);
   assert.match(readme, /LAN/i);
 });

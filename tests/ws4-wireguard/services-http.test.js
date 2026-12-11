@@ -26,7 +26,7 @@ const WS4_OPERATIONS = [
   "adguard.protection.disable",
   "tailscale.status",
   "tailscale.exit.clear",
-  "tailscale.exit.use.nAbCd1234",
+  "tailscale.exit.select",
 ];
 
 function operationPath(id) {
@@ -128,11 +128,11 @@ test("unauthenticated, stale-cookie, bad-CSRF, and wrong-method requests never c
     "wireguard.enable",
     "adguard.status",
     "tailscale.status",
-    "tailscale.exit.use.nAbCd1234",
+    "tailscale.exit.select",
   ]) {
     const unauthenticated = await request(preview.url, operationPath(id), {
       method: "POST",
-      body: {},
+      body: { nodeKey: "nAbCd1234" },
     });
     assert.equal(unauthenticated.status, 401, id);
     assert.equal(unauthenticated.json.error.code, "authentication_required");
@@ -168,9 +168,35 @@ test("unauthenticated, stale-cookie, bad-CSRF, and wrong-method requests never c
   );
   assert.equal(wrongMethod.status, 405);
 
-  const badKey = await request(
+  // Schema refusals: the provider must never run for a bad body.
+  for (const body of [
+    {},
+    { nodeKey: "bad-key" },
+    { nodeKey: "../x" },
+    { nodeKey: "x".repeat(65) },
+    { nodeKey: 7 },
+    { nodeKey: "nAbCd1234", operation: "tailscale.exit.clear" },
+    ["nAbCd1234"],
+    null,
+  ]) {
+    const refused = await request(
+      preview.url,
+      operationPath("tailscale.exit.select"),
+      {
+        method: "POST",
+        cookie: login.sessionCookie,
+        csrf: login.csrf,
+        body,
+      },
+    );
+    assert.equal(refused.status, 400, JSON.stringify(body));
+    assert.equal(refused.json.error.code, "invalid_request");
+  }
+
+  // The retired dynamic id is not routed.
+  const retired = await request(
     preview.url,
-    "/api/operations/tailscale.exit.use.bad-key",
+    "/api/operations/tailscale.exit.use.nAbCd1234",
     {
       method: "POST",
       cookie: login.sessionCookie,
@@ -178,8 +204,7 @@ test("unauthenticated, stale-cookie, bad-CSRF, and wrong-method requests never c
       body: {},
     },
   );
-  assert.equal(badKey.status, 404);
-  assert.equal(badKey.json.error.code, "operation_not_found");
+  assert.equal(retired.status, 404);
 
   assert.deepEqual(spies, [], "no provider may run before the full guard passes");
   assert.deepEqual(preview.adapter.calls, []);
@@ -235,7 +260,7 @@ test("an authenticated read returns the provider result and ignores the body", a
   assert.deepEqual(preview.adapter.calls, []);
 });
 
-test("a hostile body cannot substitute the exit-node key in the operation path", async (t) => {
+test("the exit-node select body reaches the provider as exactly { nodeKey }", async (t) => {
   const received = [];
   const preview = await startPreview({
     tailscaleExitNodeProvider: async (context) => {
@@ -248,23 +273,19 @@ test("a hostile body cannot substitute the exit-node key in the operation path",
 
   const response = await request(
     preview.url,
-    "/api/operations/tailscale.exit.use.nAbCd1234",
+    "/api/operations/tailscale.exit.select",
     {
       method: "POST",
       cookie: login.sessionCookie,
       csrf: login.csrf,
-      body: { nodeKey: "nZzYy9876", operation: "tailscale.exit.clear" },
+      body: { nodeKey: "nAbCd1234" },
     },
   );
 
   assert.equal(response.status, 200);
   assert.equal(received.length, 1);
   assert.equal(received[0].nodeKey, "nAbCd1234");
-  assert.equal(
-    received[0].operationId,
-    "tailscale.exit.use.nAbCd1234",
-  );
-  assert.equal(JSON.stringify(received[0]).includes("nZzYy9876"), false);
+  assert.equal(received[0].operationId, "tailscale.exit.select");
 });
 
 test("malformed and oversized bodies are refused before the provider", async (t) => {

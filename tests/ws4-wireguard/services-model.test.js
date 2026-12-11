@@ -5,7 +5,7 @@ import {
   MAX_EXIT_NODES,
   MAX_PEERS,
   detectConflicts,
-  exitNodeOperation,
+  exitNodeSelectBody,
   hasBlockingConflict,
   parseAdguardStatus,
   parseTailscaleStatus,
@@ -348,10 +348,10 @@ test("Tailscale: exit nodes are bounded and control-character names are safe", (
   );
 });
 
-test("exit-node operation ids accept only bounded alphanumeric keys", () => {
-  assert.equal(exitNodeOperation("nAbCd1234"), "tailscale.exit.use.nAbCd1234");
+test("exit-node select bodies accept only bounded alphanumeric keys", () => {
+  assert.deepEqual(exitNodeSelectBody("nAbCd1234"), { nodeKey: "nAbCd1234" });
   for (const key of ["", "bad-key", "../escape", "a/b", "x".repeat(65), null, 7]) {
-    assert.equal(exitNodeOperation(key), null, String(key));
+    assert.equal(exitNodeSelectBody(key), null, String(key));
   }
 });
 

@@ -142,7 +142,7 @@ function requireCsrf(req, session) {
  * guard, session, CSRF, method, and body limits as WS1. Request content is
  * drained and ignored: no value from the body reaches a provider.
  */
-async function requirePreviewSession(req, sessions, config) {
+async function requirePreviewSession(req, sessions, config, onBody) {
   if (req.method !== "POST") {
     throw new HttpError(405, "method_not_allowed", "Method not allowed");
   }
@@ -155,8 +155,26 @@ async function requirePreviewSession(req, sessions, config) {
   }
   const session = requireSession(req, sessions, config);
   requireCsrf(req, session);
-  await readJsonBody(req, { maxBodyBytes: config.maxBodyBytes });
+  const body = await readJsonBody(req, { maxBodyBytes: config.maxBodyBytes });
+  if (onBody) onBody(body);
   return session;
+}
+
+/** Body schema for `tailscale.exit.select`: exactly `{ nodeKey }`, bounded. */
+function parseExitSelectBody(body) {
+  const keys =
+    body && typeof body === "object" && !Array.isArray(body)
+      ? Object.keys(body)
+      : [];
+  if (
+    keys.length !== 1 ||
+    keys[0] !== "nodeKey" ||
+    typeof body.nodeKey !== "string" ||
+    !/^[A-Za-z0-9]{1,64}$/.test(body.nodeKey)
+  ) {
+    throw new HttpError(400, "invalid_request", "Invalid request body");
+  }
+  return { nodeKey: body.nodeKey };
 }
 
 /**
@@ -212,16 +230,26 @@ async function handleNetworkPreview(
  * Preview-only stand-in for the WS4 service status/toggle operations.
  *
  * The same LAN guard, session, CSRF, method, and body limits as WS1 apply.
- * `args` is limited to a path-derived, pattern-checked exit-node key; the
- * request body is drained and ignored. A real adapter must re-verify any node
- * key against a fresh capability probe before applying it.
+ * The body is drained and ignored unless the operation declares a `bodySchema`
+ * (only `tailscale.exit.select`), which must accept it before any provider
+ * runs. A real adapter must re-verify the node key against a fresh probe.
  */
 async function handleServicePreview(
   req,
   res,
-  { provider, operationId, args = {}, sessions, config, now },
+  { provider, operationId, bodySchema, sessions, config, now },
 ) {
-  const session = await requirePreviewSession(req, sessions, config);
+  let args = {};
+  const session = await requirePreviewSession(
+    req,
+    sessions,
+    config,
+    bodySchema
+      ? (body) => {
+          args = bodySchema(body);
+        }
+      : undefined,
+  );
 
   let result;
   try {
@@ -370,20 +398,12 @@ export async function startPreviewServer({
         }
         if (
           tailscaleExitNodeProvider &&
-          path.startsWith("/api/operations/tailscale.exit.use.")
+          path === "/api/operations/tailscale.exit.select"
         ) {
-          const nodeKey = path.slice("/api/operations/tailscale.exit.use.".length);
-          if (!/^[A-Za-z0-9]{1,64}$/.test(nodeKey)) {
-            throw new HttpError(
-              404,
-              "operation_not_found",
-              "Unknown operation",
-            );
-          }
           return await handleServicePreview(req, res, {
             provider: tailscaleExitNodeProvider,
-            operationId: `tailscale.exit.use.${nodeKey}`,
-            args: { nodeKey },
+            operationId: "tailscale.exit.select",
+            bodySchema: parseExitSelectBody,
             sessions,
             config,
             now,

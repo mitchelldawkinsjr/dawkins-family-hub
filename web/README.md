@@ -206,9 +206,9 @@ POST /api/operations/tailscale.status        (session + x-csrf-token required)
         ],
         "observedAt": "2026-12-11T20:00:00.000Z" } }
 
-POST /api/operations/tailscale.exit.use.<nodeKey>
-POST /api/operations/tailscale.exit.clear
-200 { "operation": "tailscale.exit.use.nAbCd1234",
+POST /api/operations/tailscale.exit.select   body: { "nodeKey": "nAbCd1234" }
+POST /api/operations/tailscale.exit.clear    body: {}
+200 { "operation": "tailscale.exit.select",
       "result": { "applied": true } }
 ```
 
@@ -230,11 +230,19 @@ Rules the client relies on:
 - Tailscale `ipv4` must be a CGNAT address in `100.64.0.0/10` when
   `authenticated` is true; anything else is refused as substituted evidence.
   `exitNodes[].key` is a bounded alphanumeric identifier (1-64 characters).
-  The client builds `tailscale.exit.use.<nodeKey>` only for a key that appeared
-  in the latest verified status. The wiring stream must add an allowlisted
-  operation for that node (registered from a fresh probe) or a bounded resolver
-  that re-probes before applying it. Never forward a client-supplied key to an
-  adapter unchecked.
+  **Exit-node contract (decision):** every operation id is fixed. Exit-node
+  selection is the single id `tailscale.exit.select` with a schema-checked body
+  of exactly `{ "nodeKey": "<1-64 alphanumerics>" }`; any other shape (extra
+  fields, wrong type, bad characters) is refused with `400 invalid_request`
+  before any provider runs. There is no dynamic or prefix-matched operation id,
+  so the allowlist stays an exact-id map. The client sends a key only if it
+  appeared in the latest verified status. The wiring stream must let this one
+  operation declare a body schema in `server/operations.js` (the dispatcher
+  currently drops bodies for all operations; every other operation keeps
+  ignoring them) and the adapter must re-verify the key against a **fresh
+  status probe** before applying it, failing closed if it is no longer an
+  offered exit node. Never forward the key unchecked. The preview server
+  (`web/serve.mjs`) implements exactly this.
 - No authentication tokens, API keys, auth URLs, private keys, preshared keys or
   peer endpoints. The UI never displays a Tailscale login URL.
 - Every operation takes no request body. The body is framed, size-checked, and

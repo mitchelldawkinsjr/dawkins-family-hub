@@ -370,8 +370,11 @@ test("exit-node selection uses the bounded operation id and confirms with a fres
     name: "home-server",
   });
   assert.deepEqual(api.calls.slice(-2), [
-    "tailscale.exit.use.nAbCd1234",
+    "tailscale.exit.select",
     "tailscale.status",
+  ]);
+  assert.deepEqual(api.bodies, [
+    { operation: "tailscale.exit.select", body: { nodeKey: "nAbCd1234" } },
   ]);
   assert.equal(monitor.getState().tailscale.exitNode.key, "nAbCd1234");
 });

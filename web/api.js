@@ -115,13 +115,14 @@ export function createApiClient({
       return request("/api/capabilities");
     },
 
-    async runOperation(id) {
+    // `body` is only for operations with a server-side schema (exit-node select).
+    async runOperation(id, body = {}) {
       if (typeof id !== "string" || !OPERATION_ID.test(id)) {
         throw new ApiError(0, "invalid_operation");
       }
       const payload = await request(
         `/api/operations/${encodeURIComponent(id)}`,
-        { method: "POST", body: {}, withCsrf: true },
+        { method: "POST", body, withCsrf: true },
       );
       if (!payload || payload.operation !== id) {
         throw new ApiError(0, "invalid_response");

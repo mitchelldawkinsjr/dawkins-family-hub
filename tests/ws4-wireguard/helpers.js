@@ -220,8 +220,10 @@ export function createFakeApi({ simulator = createServiceSimulator() } = {}) {
     queues.set(operation, list);
   }
 
-  async function runOperation(operation) {
+  const bodies = [];
+  async function runOperation(operation, body) {
     calls.push(operation);
+    if (body !== undefined) bodies.push({ operation, body });
     const list = queues.get(operation);
     if (list && list.length > 0) {
       const next = list.shift();
@@ -244,16 +246,14 @@ export function createFakeApi({ simulator = createServiceSimulator() } = {}) {
         return simulator.readTailscale();
       case "tailscale.exit.clear":
         return simulator.applyTailscaleExit({ operationId: operation });
-      default:
-        if (operation.startsWith("tailscale.exit.use.")) {
-          return simulator.applyTailscaleExit({
-            operationId: operation,
-            nodeKey: operation.slice("tailscale.exit.use.".length),
-          });
-        }
+      case "tailscale.exit.select":
+        return simulator.applyTailscaleExit({
+          operationId: operation,
+          nodeKey: body?.nodeKey,
+        });
     }
     throw new Error(`unexpected operation ${operation}`);
   }
 
-  return { calls, queue, runOperation, simulator };
+  return { calls, bodies, queue, runOperation, simulator };
 }

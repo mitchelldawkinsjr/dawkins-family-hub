@@ -16,12 +16,14 @@
  *                                   DNS *filtering* only; the DNS listener is
  *                                   never stopped, so LAN name resolution stays
  *   tailscale.status                read-only auth state, IP and exit nodes
- *   tailscale.exit.use.<nodeKey>    select a verified exit node
+ *   tailscale.exit.select           body { nodeKey }: select a verified exit node
  *   tailscale.exit.clear            stop using the exit node
  *
- * The exit-node key is a bounded identifier taken from the latest verified
- * status. The firmware adapter must re-verify it against a fresh probe before
- * applying anything; the client never invents provider behaviour.
+ * Every id is fixed. The only request argument is `nodeKey` for
+ * `tailscale.exit.select`: a bounded identifier taken from the latest verified
+ * status, schema-checked server-side. The adapter must re-verify it against a
+ * fresh probe before applying anything; the client never invents provider
+ * behaviour.
  *
  * Safety rules enforced here:
  * - unsupported firmware (`available: false`), malformed evidence, unknown
@@ -43,10 +45,9 @@ export const SERVICE_OPERATIONS = Object.freeze({
   ADGUARD_PROTECTION_ENABLE: "adguard.protection.enable",
   ADGUARD_PROTECTION_DISABLE: "adguard.protection.disable",
   TAILSCALE_STATUS: "tailscale.status",
+  TAILSCALE_EXIT_SELECT: "tailscale.exit.select",
   TAILSCALE_EXIT_CLEAR: "tailscale.exit.clear",
 });
-
-export const TAILSCALE_EXIT_USE_PREFIX = "tailscale.exit.use.";
 
 /** Hard bounds so a hostile or buggy response cannot grow the page. */
 export const MAX_PEERS = 32;
@@ -488,13 +489,10 @@ export function parseTailscaleStatus(raw) {
   };
 }
 
-/**
- * Build the allowlisted exit-node operation for a verified node key.
- * Returns null for anything outside the bounded identifier alphabet.
- */
-export function exitNodeOperation(key) {
+/** Schema-checked body for `tailscale.exit.select`; null if the key is invalid. */
+export function exitNodeSelectBody(key) {
   if (typeof key !== "string" || !KEY_PATTERN.test(key)) return null;
-  return `${TAILSCALE_EXIT_USE_PREFIX}${key}`;
+  return { nodeKey: key };
 }
 
 const CONFLICT_DEFINITIONS = Object.freeze({
@@ -758,7 +756,7 @@ export function createServiceMonitor({
    * Common mutation path. `precondition` returns an error code to refuse
    * before any request; `confirm` checks the fresh post-mutation status.
    */
-  async function mutate({ service, operation, precondition, confirm }) {
+  async function mutate({ service, operation, body, precondition, confirm }) {
     if (!authenticated()) {
       reset();
       return { ok: false, code: "authentication_required" };
@@ -772,7 +770,9 @@ export function createServiceMonitor({
     state.actionTarget = service;
     try {
       try {
-        await api.runOperation(operation);
+        await (body === undefined
+          ? api.runOperation(operation)
+          : api.runOperation(operation, body));
       } catch (error) {
         const code = errorCode(error);
         if (SESSION_ERRORS.has(code)) {
@@ -899,8 +899,8 @@ export function createServiceMonitor({
     }
 
     const node = current.exitNodes.find((entry) => entry.key === key);
-    const operation = exitNodeOperation(key);
-    if (!node || !operation) {
+    const body = exitNodeSelectBody(key);
+    if (!node || !body) {
       return refuse("tailscale", "unknown_node");
     }
     if (current.exitNode?.key === key) {
@@ -919,7 +919,8 @@ export function createServiceMonitor({
 
     const result = await mutate({
       service: "tailscale",
-      operation,
+      operation: SERVICE_OPERATIONS.TAILSCALE_EXIT_SELECT,
+      body,
       precondition: () => {
         const status = state.tailscale;
         return status &&
