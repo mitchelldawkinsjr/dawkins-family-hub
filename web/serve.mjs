@@ -1,0 +1,285 @@
+#!/usr/bin/env node
+/**
+ * WS2 local preview server.
+ *
+ * Purpose: serve the static dashboard and the WS1 API from one origin so the
+ * mobile UI can be exercised end to end on a development machine. This is a
+ * preview harness, not the router entry point: the integration stream (WS6)
+ * owns mounting `web/` behind the installed service.
+ *
+ * Safety:
+ * - binds loopback only; a public/unspecified host is refused;
+ * - serves an explicit file allowlist (no directory listing, no path joins);
+ * - `/api/*` and `/healthz` are handled by the real WS1 app, untouched;
+ * - responses are `no-store` with a strict Content-Security-Policy;
+ * - nothing is logged except the startup line (no credentials, no bodies).
+ *
+ * The optional `credentialProvider` exists only for contract tests/demos of
+ * the future authenticated `wifi.credentials` allowlisted operation. It is
+ * never enabled by the CLI and never reads a real router.
+ */
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadConfig, SUPPORTED_ADAPTERS } from "../server/config.js";
+import { createApp } from "../server/app.js";
+import { createMockAdapter } from "../server/adapters/mock.js";
+import {
+  createPasswordAuthenticator,
+  createSessionStore,
+  tokenEquals,
+} from "../server/auth.js";
+import {
+  HttpError,
+  parseCookies,
+  readJsonBody,
+  sendJson,
+  setSecurityHeaders,
+} from "../server/http.js";
+import { isLanAddress } from "../server/net.js";
+
+const HERE = new URL("./", import.meta.url);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const STATIC_FILES = new Map(
+  [
+    ["/", "index.html", "text/html; charset=utf-8"],
+    ["/index.html", "index.html", "text/html; charset=utf-8"],
+    ["/styles.css", "styles.css", "text/css; charset=utf-8"],
+    ["/app.js", "app.js", "text/javascript; charset=utf-8"],
+    ["/api.js", "api.js", "text/javascript; charset=utf-8"],
+    ["/dashboard.js", "dashboard.js", "text/javascript; charset=utf-8"],
+    ["/wifi-qr.js", "wifi-qr.js", "text/javascript; charset=utf-8"],
+  ].map(([route, file, type]) => [route, { file, type }]),
+);
+
+function applyStaticHeaders(res) {
+  setSecurityHeaders(res);
+  res.setHeader("content-security-policy", CONTENT_SECURITY_POLICY);
+  res.setHeader("cross-origin-opener-policy", "same-origin");
+  res.setHeader("cross-origin-resource-policy", "same-origin");
+  res.setHeader("permissions-policy", "camera=(), microphone=(), geolocation=()");
+}
+
+async function serveStatic(req, res, path) {
+  const asset = STATIC_FILES.get(path);
+  if (!asset) {
+    res.writeHead(404, {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store",
+    });
+    res.end("Not found");
+    return;
+  }
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, {
+      "content-type": "text/plain; charset=utf-8",
+      allow: "GET, HEAD",
+      "cache-control": "no-store",
+    });
+    res.end("Method not allowed");
+    return;
+  }
+
+  const body = await readFile(new URL(asset.file, HERE));
+  res.writeHead(200, {
+    "content-type": asset.type,
+    "content-length": body.length,
+    "cache-control": "no-store",
+  });
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+  res.end(body);
+}
+
+function requireSession(req, sessions, config) {
+  const cookies = parseCookies(req.headers.cookie);
+  const session = sessions.resolve(cookies.get(config.cookieName));
+  if (!session) {
+    throw new HttpError(
+      401,
+      "authentication_required",
+      "A valid session is required",
+    );
+  }
+  return session;
+}
+
+function requireCsrf(req, session) {
+  const provided = req.headers["x-csrf-token"];
+  const header = Array.isArray(provided) ? provided[0] : provided;
+  if (!tokenEquals(header, session.csrfToken)) {
+    throw new HttpError(
+      403,
+      "csrf_invalid",
+      "A valid CSRF token is required",
+    );
+  }
+}
+
+/**
+ * Preview-only stand-in for an allowlisted `wifi.credentials` operation.
+ * Enforces the same LAN guard, session, CSRF, and body limits as WS1.
+ */
+async function handleCredentialPreview(
+  req,
+  res,
+  { credentialProvider, sessions, config },
+) {
+  if (req.method !== "POST") {
+    throw new HttpError(405, "method_not_allowed", "Method not allowed");
+  }
+  if (!isLanAddress(req.socket.remoteAddress)) {
+    throw new HttpError(
+      403,
+      "lan_only",
+      "Requests are accepted only from loopback or private LAN addresses",
+    );
+  }
+  const session = requireSession(req, sessions, config);
+  requireCsrf(req, session);
+  await readJsonBody(req, { maxBodyBytes: config.maxBodyBytes });
+
+  let result;
+  try {
+    result = await credentialProvider(session);
+  } catch {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  if (!result || typeof result !== "object") {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  return sendJson(res, 200, {
+    operation: "wifi.credentials",
+    result,
+  });
+}
+
+export async function startPreviewServer({
+  host = "127.0.0.1",
+  port = 8788,
+  config = loadConfig(),
+  credentialProvider = null,
+  now = () => Date.now(),
+} = {}) {
+  if (!LOOPBACK_HOSTS.has(host)) {
+    throw new Error(
+      `Refusing to bind preview host "${host}": loopback only (no WAN listener)`,
+    );
+  }
+  if (!SUPPORTED_ADAPTERS.includes(config.adapter)) {
+    throw new Error(
+      `Refusing to start adapter "${config.adapter}"; the preview ships only the mock adapter`,
+    );
+  }
+
+  const authenticator = createPasswordAuthenticator({
+    username: config.adminUser,
+    password: config.adminPassword,
+  });
+  const sessions = createSessionStore({ ttlMs: config.sessionTtlMs, now });
+  const adapter = createMockAdapter({ now });
+  const app = createApp({ adapter, authenticator, sessions, config, now });
+
+  const server = http.createServer((req, res) => {
+    (async () => {
+      applyStaticHeaders(res);
+      try {
+        const url = new URL(req.url ?? "/", "http://hub.invalid");
+        const path = url.pathname;
+        if (
+          credentialProvider &&
+          path === "/api/operations/wifi.credentials"
+        ) {
+          return await handleCredentialPreview(req, res, {
+            credentialProvider,
+            sessions,
+            config,
+          });
+        }
+        if (path === "/healthz" || path.startsWith("/api/")) {
+          return await app(req, res);
+        }
+        return await serveStatic(req, res, path);
+      } catch (error) {
+        if (error instanceof HttpError) {
+          return sendJson(res, error.status, {
+            error: { code: error.code, message: error.message },
+          });
+        }
+        return sendJson(res, 500, {
+          error: { code: "internal_error", message: "Internal server error" },
+        });
+      }
+    })();
+  });
+
+  await new Promise((resolvePromise, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      server.off("error", reject);
+      resolvePromise();
+    });
+  });
+
+  const address = server.address();
+  const boundPort = typeof address === "object" && address ? address.port : port;
+
+  return {
+    server,
+    host,
+    port: boundPort,
+    url: `http://${host}:${boundPort}`,
+    sessions,
+    adapter,
+    config,
+    close: () =>
+      new Promise((closeResolve, closeReject) =>
+        server.close((error) => (error ? closeReject(error) : closeResolve())),
+      ),
+  };
+}
+
+const isMain =
+  process.argv[1] &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  const port = Number(process.env.PREVIEW_PORT ?? 8788);
+  startPreviewServer({ port })
+    .then((preview) => {
+      console.log(`WS2 dashboard preview listening on ${preview.url}`);
+      console.log("adapter=mock; loopback only; no router writes");
+      if (!preview.config.adminUser) {
+        console.warn(
+          "HUB_ADMIN_USER/HUB_ADMIN_PASSWORD are not set; sign-in fails closed.",
+        );
+      }
+      const shutdown = () => {
+        preview
+          .close()
+          .then(() => process.exit(0))
+          .catch(() => process.exit(1));
+      };
+      process.once("SIGINT", shutdown);
+      process.once("SIGTERM", shutdown);
+    })
+    .catch((error) => {
+      console.error(`Failed to start preview: ${error.message}`);
+      process.exitCode = 1;
+    });
+}
