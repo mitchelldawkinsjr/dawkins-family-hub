@@ -205,6 +205,24 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .record-actions { display: flex; gap: 0.4rem; margin: 0.3rem 0; }
 .record-actions button { min-height: 36px; padding: 0 0.8rem; border-radius: 999px; border: 2px solid var(--line); background: var(--surface-2); }
 
+/* WS3 offline wallet */
+#ticket-note, #reservation-note, #document-note { color: var(--stormy-ink); font-size: 0.9rem; }
+#wallet-note { color: var(--ink-soft); font-size: 0.9rem; }
+.wallet { margin: 0.6rem 0; }
+.wallet h4 { margin: 0.4rem 0 0.25rem; font-size: 0.95rem; }
+.tickets, .reservations, .documents { list-style: none; padding-left: 0; margin: 0.2rem 0; }
+.ticket, .reservation, .document { margin: 0.35rem 0; padding-left: 0.55rem; border-left: 3px solid var(--line); }
+.wallet-title { margin: 0.1rem 0; font-weight: 700; }
+.wallet-when { margin: 0.1rem 0; }
+.wallet-meta, .wallet-notes { margin: 0.1rem 0; color: var(--ink-soft); font-size: 0.9rem; }
+.sensitive { margin: 0.15rem 0; font-variant-numeric: tabular-nums; }
+.sensitive button { margin-left: 0.4rem; min-height: 36px; padding: 0 0.7rem; border-radius: 999px; border: 2px solid var(--line); background: var(--surface-2); }
+.expiry { margin: 0.1rem 0; font-size: 0.9rem; }
+.expiry.expired { color: var(--stormy-ink); font-weight: 700; }
+.document.expired { border-left-color: var(--hibiscus); }
+.expiry.soon { color: var(--choppy-ink); }
+.document.soon { border-left-color: var(--mango); }
+
 /* Tab bar */
 .tabbar {
   display: flex; background: var(--surface); border-top: 2px solid var(--line);

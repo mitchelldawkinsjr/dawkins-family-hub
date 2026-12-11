@@ -41,10 +41,10 @@ const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// Itinerary records are additive within schema v1. Older builds quarantine a
-// type they do not know (fail closed) instead of merging it, so a new type
-// cannot corrupt an older device's cache. SCHEMA_VERSION stays 1 because the
-// envelope and merge rules did not change.
+// Itinerary and wallet records are additive within schema v1. Older builds
+// quarantine a type they do not know (fail closed) instead of merging it, so a
+// new type cannot corrupt an older device's cache. SCHEMA_VERSION stays 1
+// because the envelope and merge rules did not change.
 export const RECORD_TYPES = [
   "trip",
   "journal-entry",
@@ -52,8 +52,27 @@ export const RECORD_TYPES = [
   "itinerary-day",
   "itinerary-activity",
   "meeting-point",
+  // WS3 — offline tickets, reservations and travel documents.
+  "ticket",
+  "reservation",
+  "travel-document",
   "check-in",
 ];
+
+// Closed enums keep the wallet renderable by every device. An unknown kind
+// fails validation instead of being guessed at by the UI.
+export const TICKET_KINDS = Object.freeze(["flight", "train", "bus", "ferry", "event", "parking", "other"]);
+export const RESERVATION_KINDS = Object.freeze(["lodging", "car", "restaurant", "tour", "other"]);
+export const DOCUMENT_KINDS = Object.freeze(["passport", "visa", "id-card", "insurance", "vaccination", "other"]);
+
+// Sensitive values are stored because the wallet must work with no network,
+// but the UI masks them until an explicit reveal. This list is the single
+// definition shared by the renderer and the tests.
+export const SENSITIVE_FIELDS = Object.freeze({
+  ticket: Object.freeze(["confirmation"]),
+  reservation: Object.freeze(["confirmation"]),
+  "travel-document": Object.freeze(["number"]),
+});
 
 export function isValidId(id) {
   return typeof id === "string" && ID_RE.test(id);
@@ -255,6 +274,18 @@ function optionalDate(fields) {
   if (!isValidCalendarDate(fields.date)) throw new RecordError("invalid_date", fields.date);
 }
 
+function optionalDateKey(fields, key) {
+  const value = fields[key];
+  if (value === undefined || value === null || value === "") return;
+  if (!isValidCalendarDate(value)) throw new RecordError("invalid_date", value);
+}
+
+function requiredEnum(fields, key, allowed) {
+  if (!allowed.includes(fields[key])) {
+    throw new RecordError("invalid_fields", `${key} must be one of ${allowed.join(", ")}`);
+  }
+}
+
 function optionalTime(fields, key) {
   const value = fields[key];
   if (value === undefined || value === null || value === "") return;
@@ -321,6 +352,76 @@ function validateFields(type, fields) {
     str(fields.instructions, { label: "instructions", required: false, max: 2000 });
     if (typeof fields.emergency !== "boolean") {
       throw new RecordError("invalid_fields", "emergency must be boolean");
+    }
+    return;
+  }
+  // --- WS3 offline wallet ---------------------------------------------------
+  // A ticket/reservation always hangs off a trip so the wallet renders with
+  // the itinerary. Wall-clock date + IANA zone (never a UTC instant) keeps the
+  // printed ticket time readable on a device in another zone. End fields are
+  // optional because a one-way ticket or one-night booking may omit them.
+  if (type === "ticket") {
+    if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
+    requiredEnum(fields, "kind", TICKET_KINDS);
+    str(fields.title, { label: "title", required: true, max: 160 });
+    str(fields.provider, { label: "provider", required: false, max: 120 });
+    str(fields.confirmation, { label: "confirmation", required: false, max: 64 });
+    str(fields.passenger, { label: "passenger", required: false, max: 80 });
+    requiredDate(fields);
+    optionalTime(fields, "time");
+    requiredTimeZone(fields);
+    optionalDateKey(fields, "endDate");
+    optionalTime(fields, "endTime");
+    str(fields.location, { label: "location", required: false, max: 160 });
+    str(fields.destination, { label: "destination", required: false, max: 160 });
+    str(fields.seat, { label: "seat", required: false, max: 16 });
+    str(fields.gate, { label: "gate", required: false, max: 16 });
+    str(fields.notes, { label: "notes", required: false, max: 2000 });
+    if (fields.endDate && fields.endDate < fields.date) {
+      throw new RecordError("invalid_fields", "endDate must not be before date");
+    }
+    if (fields.endTime && !fields.time) {
+      throw new RecordError("invalid_fields", "time is required when endTime is set");
+    }
+    if (
+      fields.endTime &&
+      fields.time &&
+      (!fields.endDate || fields.endDate === fields.date) &&
+      fields.endTime < fields.time
+    ) {
+      throw new RecordError("invalid_fields", "endTime must not be before time on the same date");
+    }
+    return;
+  }
+  if (type === "reservation") {
+    if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
+    requiredEnum(fields, "kind", RESERVATION_KINDS);
+    str(fields.title, { label: "title", required: true, max: 160 });
+    str(fields.provider, { label: "provider", required: false, max: 120 });
+    str(fields.confirmation, { label: "confirmation", required: false, max: 64 });
+    requiredDate(fields);
+    optionalTime(fields, "time");
+    requiredTimeZone(fields);
+    optionalDateKey(fields, "endDate");
+    str(fields.address, { label: "address", required: false, max: 300 });
+    str(fields.phone, { label: "phone", required: false, max: 40 });
+    str(fields.notes, { label: "notes", required: false, max: 2000 });
+    if (fields.endDate && fields.endDate < fields.date) {
+      throw new RecordError("invalid_fields", "endDate must not be before date");
+    }
+    return;
+  }
+  if (type === "travel-document") {
+    requiredEnum(fields, "kind", DOCUMENT_KINDS);
+    str(fields.title, { label: "title", required: true, max: 160 });
+    str(fields.holder, { label: "holder", required: false, max: 80 });
+    str(fields.number, { label: "number", required: false, max: 64 });
+    str(fields.issuingCountry, { label: "issuingCountry", required: false, max: 80 });
+    optionalDateKey(fields, "issueDate");
+    optionalDateKey(fields, "expiryDate");
+    str(fields.notes, { label: "notes", required: false, max: 2000 });
+    if (fields.issueDate && fields.expiryDate && fields.expiryDate < fields.issueDate) {
+      throw new RecordError("invalid_fields", "expiryDate must not be before issueDate");
     }
     return;
   }
@@ -414,7 +515,7 @@ export function authorizeMutation(record, role, existing) {
   if (role !== "child") return { ok: false, reason: "role_forbidden" };
   if (record.deleted) return { ok: false, reason: "role_forbidden" }; // children cannot tombstone
   if (record.type !== "journal-entry" && record.type !== "packing-item" && record.type !== "check-in") {
-    return { ok: false, reason: "role_forbidden" }; // children cannot create/edit trips
+    return { ok: false, reason: "role_forbidden" }; // children cannot create/edit trips, itinerary or wallet records
   }
   // Children may only mutate records they authored (server re-stamps
   // updatedBy to the authenticated device before this check runs).
