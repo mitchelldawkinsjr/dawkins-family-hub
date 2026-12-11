@@ -1,0 +1,411 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ship Map — Dawkins Family Hub</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e6e2c30a721749d6===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turquoise': '#00A6A6',
+        'turquoise-deep': '#00838A',
+        'coral': '#FF6B5B',
+        'mango': '#FFB627',
+        'palm': '#2BAE66',
+        'hibiscus': '#E83F6F',
+        'member-mom': '#FF6B5B',
+        'member-dad': '#00838A',
+        'member-leo': '#E39E00',
+        'member-maya': '#2BAE66',
+        'light-primary': '#00838A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C3FBFF',
+        'light-on-primary-container': '#00373A',
+        'light-secondary': '#C93B2B',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDAD5',
+        'light-on-secondary-container': '#690003',
+        'light-tertiary': '#7E5600',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFE6B3',
+        'light-on-tertiary-container': '#432C00',
+        'light-success': '#1B7A46',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#D3F6E2',
+        'light-on-success-container': '#0A3D22',
+        'light-warning': '#8C5800',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFE8BA',
+        'light-on-warning-container': '#432C00',
+        'light-error': '#BA1A47',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFD9E1',
+        'light-on-error-container': '#5E001E',
+        'light-background': '#FFF6E5',
+        'light-on-background': '#0B3C49',
+        'light-surface': '#FFFFFF',
+        'light-surface-container-low': '#FFFBF2',
+        'light-surface-container': '#FFF0D6',
+        'light-surface-container-high': '#F7E5C4',
+        'light-on-surface': '#0B3C49',
+        'light-on-surface-variant': '#2C5863',
+        'light-outline': '#5D7F88',
+        'light-outline-variant': '#D9D0BE',
+        'dark-primary': '#3FD9D4',
+        'dark-on-primary': '#00373A',
+        'dark-primary-container': '#00595E',
+        'dark-on-primary-container': '#C3FBFF',
+        'dark-secondary': '#FF8A7A',
+        'dark-on-secondary': '#4D0B04',
+        'dark-secondary-container': '#7A2018',
+        'dark-on-secondary-container': '#FFDAD5',
+        'dark-tertiary': '#FFC857',
+        'dark-on-tertiary': '#3A2500',
+        'dark-tertiary-container': '#5C3D00',
+        'dark-on-tertiary-container': '#FFE8BA',
+        'dark-success': '#5CE096',
+        'dark-on-success': '#00391B',
+        'dark-success-container': '#0E522E',
+        'dark-on-success-container': '#D3F6E2',
+        'dark-warning': '#FFC857',
+        'dark-on-warning': '#3A2500',
+        'dark-warning-container': '#5C3D00',
+        'dark-on-warning-container': '#FFE8BA',
+        'dark-error': '#FF7DA0',
+        'dark-on-error': '#5E001E',
+        'dark-error-container': '#8A0D32',
+        'dark-on-error-container': '#FFD9E1',
+        'dark-background': '#0A1F2B',
+        'dark-on-background': '#F2FBFA',
+        'dark-surface': '#12303D',
+        'dark-surface-container-low': '#0E2733',
+        'dark-surface-container': '#183C4C',
+        'dark-surface-container-high': '#204A5C',
+        'dark-on-surface': '#F2FBFA',
+        'dark-on-surface-variant': '#B8D6D9',
+        'dark-outline': '#7AA1A8',
+        'dark-outline-variant': '#274D5E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-margin': '20px',
+        'section': '28px',
+      },
+      fontFamily: {
+        'display': ['"Boogaloo"', 'sans-serif'],
+        'headline': ['"Boogaloo"', 'sans-serif'],
+        'title': ['"Capriola"', 'sans-serif'],
+        'body': ['"Capriola"', 'sans-serif'],
+        'label': ['"Capriola"', 'sans-serif'],
+        'mono': ['"Sono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'headline-lg': ['34px', { lineHeight: '38px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '400' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '100ms',
+        'view-glide': '220ms',
+        'pin-settle': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'view-glide': '0ms',
+        'pin-settle': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'ease-out',
+        'view-glide': 'cubic-bezier(0.2, 0, 0, 1)',
+        'pin-settle': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&amp;family=Capriola&amp;family=Sono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body min-h-screen">
+
+  <div class="min-h-screen max-w-md mx-auto flex flex-col bg-light-background dark:bg-dark-background">
+
+    <!-- Top Header (shared shell) -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-9 h-9 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center font-headline text-title-lg" aria-hidden="true">D</span>
+        <div>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface leading-none">Ship Map</h1>
+          <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">MSC Grandiosa · Day 3</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button id="sea-chip" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" aria-expanded="false" aria-controls="sea-explainer" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container border border-light-success dark:border-dark-success font-label text-label-md">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">waves</span>
+          <span data-design-text-token="label-md">Calm</span>
+        </button>
+        <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">dark_mode</span>
+        </button>
+        <a href="../captains-cabin/CaptainsCabin.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Captain&#39;s cabin (parents only)" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">anchor</span>
+        </a>
+      </div>
+    </header>
+
+    <div id="sea-explainer" hidden class="mx-page-margin mb-gutter-md p-gutter-md rounded-lg bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container border border-light-success dark:border-dark-success">
+      <p data-design-text-token="body-md" class="font-body text-body-md">
+        Calm seas: you&#39;re on the cabin Wi-Fi and everything is synced with the Beryl 7 router.
+      </p>
+    </div>
+
+    <main class="flex-1 px-page-margin pb-28 flex flex-col gap-gutter-md">
+
+      <!-- Sea Day / Shore Day Switcher -->
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="inline-flex rounded-full bg-light-surface-container dark:bg-dark-surface-container p-gutter-xs border border-light-outline-variant dark:border-dark-outline-variant">
+          <button id="btn-ship-mode" type="button" class="px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">
+            <span data-design-text-token="label-md">On ship</span>
+          </button>
+          <button id="btn-shore-mode" type="button" class="px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">
+            <span data-design-text-token="label-md">Shore · Cozumel</span>
+          </button>
+        </div>
+
+        <a href="../check-in-flow/CheckInFlow.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-primary dark:text-dark-primary">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add_location_alt</span>
+          <span data-design-text-token="label-md">Somewhere else</span>
+        </a>
+      </div>
+
+      <!-- ON-SHIP VIEW: Playful Illustrated Inline SVG Side View -->
+      <section id="ship-view" aria-label="MSC Grandiosa deck map" class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tap any deck to check in there</p>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-primary dark:text-dark-primary">Faded = old pin</span>
+        </div>
+
+        <!-- Custom Lightweight Inline SVG Side Profile of Ship -->
+        <svg viewBox="0 0 340 200" class="w-full h-auto rounded-lg bg-light-primary-container dark:bg-dark-surface-container-low" role="img" aria-label="Playful side view illustration of the cruise ship">
+          <!-- Sun & Clouds -->
+          <circle cx="48" cy="34" r="18" fill="#FFB627"></circle>
+          <ellipse cx="265" cy="30" rx="22" ry="9" fill="#FFFFFF" opacity="0.85"></ellipse>
+          <ellipse cx="280" cy="33" rx="16" ry="8" fill="#FFFFFF" opacity="0.85"></ellipse>
+          <!-- Waterslide loop on Deck 19 -->
+          <path d="M185 56 C185 32, 225 32, 225 56" fill="none" stroke="#FF6B5B" stroke-width="6" stroke-linecap="round"></path>
+          <!-- Funnel -->
+          <path d="M135 42 L160 42 L166 64 L128 64 Z" fill="#00838A"></path>
+          <rect x="133" y="42" width="28" height="7" fill="#FFB627"></rect>
+          <!-- Upper Superstructure (Decks 15-19) -->
+          <rect x="85" y="64" width="175" height="36" rx="10" fill="#FFFFFF" stroke="#0B3C49" stroke-width="2.5"></rect>
+          <!-- Main Hull & Promenade (Decks 5-12) -->
+          <path d="M35 100 L295 100 C315 100, 326 120, 305 152 L48 152 C34 134, 28 114, 35 100 Z" fill="#FFFFFF" stroke="#0B3C49" stroke-width="2.5"></path>
+          <!-- Blue Hull Stripe -->
+          <path d="M40 134 L314 134 L305 152 L48 152 Z" fill="#00838A"></path>
+          <!-- Deck 11 Home Base Cabin Marker -->
+          <circle cx="115" cy="116" r="8" fill="#2BAE66"></circle>
+          <path d="M111 117 L115 112 L119 117 V121 H111 Z" fill="#FFFFFF"></path>
+          <!-- Portholes -->
+          <circle cx="75" cy="116" r="4" fill="#C3FBFF"></circle>
+          <circle cx="155" cy="116" r="4" fill="#C3FBFF"></circle>
+          <circle cx="195" cy="116" r="4" fill="#C3FBFF"></circle>
+          <circle cx="235" cy="116" r="4" fill="#C3FBFF"></circle>
+          <circle cx="275" cy="116" r="4" fill="#C3FBFF"></circle>
+          <!-- Turquoise Caribbean Waves -->
+          <path d="M0 162 Q 25 150, 50 162 T 100 162 T 150 162 T 200 162 T 250 162 T 300 162 T 350 162 V 200 H 0 Z" fill="#00A6A6"></path>
+          <path d="M0 176 Q 30 166, 60 176 T 120 176 T 180 176 T 240 176 T 300 176 T 360 176 V 200 H 0 Z" fill="#00838A"></path>
+        </svg>
+
+        <!-- Deck-by-Deck Family List -->
+        <div class="flex flex-col gap-gutter-xs">
+          <!-- Deck 19 -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Deck 19 · Waterslides</span>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-md">
+              <span class="w-2.5 h-2.5 rounded-full bg-member-leo inline-block" aria-hidden="true"></span>
+              <span data-design-text-token="label-md">Leo · 12 min ago</span>
+            </span>
+          </a>
+
+          <!-- Deck 18 -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Deck 18 · Kids&#39; &amp; Teens&#39; Clubs</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container font-label text-label-md">
+              <span class="w-2.5 h-2.5 rounded-full bg-member-maya inline-block" aria-hidden="true"></span>
+              <span data-design-text-token="label-md">Maya · 8 min ago</span>
+            </span>
+          </a>
+
+          <!-- Deck 16 -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Deck 16 · Sports Court</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tap to pin</span>
+          </a>
+
+          <!-- Deck 15 -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Deck 15 · Lido &amp; Pools</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-md">
+              <span class="w-2.5 h-2.5 rounded-full bg-member-mom inline-block" aria-hidden="true"></span>
+              <span data-design-text-token="label-md">Mom · 40 min ago</span>
+            </span>
+          </a>
+
+          <!-- Deck 11 Home Base -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-light-primary dark:border-dark-primary">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Deck 11 · Home base (Beryl 7)</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Wi-Fi zone</span>
+          </a>
+
+          <!-- Deck 7 (Stale check-in faded) -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Deck 7 · Promenade &amp; Spa</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant border border-dashed border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md">
+              <span class="w-2.5 h-2.5 rounded-full bg-member-dad opacity-50 inline-block" aria-hidden="true"></span>
+              <span data-design-text-token="label-md">Dad · 3 hrs ago</span>
+            </span>
+          </a>
+
+          <!-- Deck 6 -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Deck 6 · Dining &amp; Shops</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tap to pin</span>
+          </a>
+
+          <!-- Deck 5 -->
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-DEFAULT bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Deck 5 · Lobby</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tap to pin</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- SHORE DAY VIEW (toggled via Shore · Cozumel pill) -->
+      <section id="shore-view" hidden aria-label="Cozumel port view" class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md">Port Day · Cozumel</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">All aboard at 5:30 PM · Pier 2</p>
+          </div>
+          <span class="material-symbols-outlined text-headline-lg text-light-primary dark:text-dark-primary" aria-hidden="true">beach_access</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="title-md" class="font-title text-title-md">Chankanaab Reef</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md">
+              <span data-design-text-token="label-md">All 4 · 20 min ago</span>
+            </span>
+          </a>
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="title-md" class="font-title text-title-md">Pier 2 Gelato Stand</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tap to pin</span>
+          </a>
+          <a href="../check-in-flow/CheckInFlow.html" class="flex items-center justify-between p-gutter-md rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-light-primary dark:border-dark-primary">
+            <span data-design-text-token="title-md" class="font-title text-title-md">Back on the Ship</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Tap when aboard</span>
+          </a>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Shell (identical across siblings) -->
+    <nav aria-label="Primary views" class="fixed bottom-0 inset-x-0 z-20 bg-light-surface dark:bg-dark-surface border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-md mx-auto grid grid-cols-3">
+        <a href="../family-remote/FamilyRemote.html" class="flex flex-col items-center justify-center py-gutter-md gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings_remote</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Remote</span>
+        </a>
+        <a href="ShipMap.html" aria-current="page" class="flex flex-col items-center justify-center py-gutter-md gap-gutter-xs text-light-primary dark:text-dark-primary">
+          <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">directions_boat</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Ship map</span>
+        </a>
+        <a href="../postcard-feed/PostcardFeed.html" class="flex flex-col items-center justify-center py-gutter-md gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">markunread_mailbox</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Postcards</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function() {
+      var chip = document.getElementById('sea-chip');
+      var explainer = document.getElementById('sea-explainer');
+      if (chip && explainer) {
+        chip.addEventListener('click', function() {
+          var open = !explainer.hasAttribute('hidden');
+          if (open) { explainer.setAttribute('hidden', ''); chip.setAttribute('aria-expanded', 'false'); }
+          else { explainer.removeAttribute('hidden'); chip.setAttribute('aria-expanded', 'true'); }
+        });
+      }
+      var themeBtn = document.getElementById('theme-toggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function() { document.documentElement.classList.toggle('dark'); });
+      }
+      var btnShip = document.getElementById('btn-ship-mode');
+      var btnShore = document.getElementById('btn-shore-mode');
+      var shipView = document.getElementById('ship-view');
+      var shoreView = document.getElementById('shore-view');
+      if (btnShip && btnShore && shipView && shoreView) {
+        btnShore.addEventListener('click', function() {
+          shipView.setAttribute('hidden', '');
+          shoreView.removeAttribute('hidden');
+          btnShore.classList.add('bg-light-primary', 'text-light-on-primary');
+          btnShore.classList.remove('text-light-on-surface-variant');
+          btnShip.classList.remove('bg-light-primary', 'text-light-on-primary');
+          btnShip.classList.add('text-light-on-surface-variant');
+        });
+        btnShip.addEventListener('click', function() {
+          shoreView.setAttribute('hidden', '');
+          shipView.removeAttribute('hidden');
+          btnShip.classList.add('bg-light-primary', 'text-light-on-primary');
+          btnShip.classList.remove('text-light-on-surface-variant');
+          btnShore.classList.remove('bg-light-primary', 'text-light-on-primary');
+          btnShore.classList.add('text-light-on-surface-variant');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

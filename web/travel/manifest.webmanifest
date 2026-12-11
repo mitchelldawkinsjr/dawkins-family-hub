@@ -1,10 +1,13 @@
 {
-  "name": "Dawkins Travel Companion",
-  "short_name": "DFH Travel",
-  "description": "Offline-first family trip journal for the Dawkins family hub. Requires the family's trusted HTTPS origin.",
+  "name": "Dawkins Family Hub",
+  "short_name": "Family Hub",
+  "description": "Our family remote: check-ins, ship map, postcards and packing. Works offline on the family Wi-Fi. Requires the family's trusted HTTPS origin.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF6E5",
+  "theme_color": "#00838A",
   "icons": [
     { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

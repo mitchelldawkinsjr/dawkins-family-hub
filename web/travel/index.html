@@ -2,128 +2,287 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dawkins Travel Companion</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A1F2B" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Family Hub">
+  <meta name="application-name" content="Dawkins Travel Companion">
+  <title>Dawkins Family Hub</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Dawkins Travel Companion</h1>
-    <p id="net-status"></p>
-    <p id="sync-status"></p>
-    <p id="last-synced"></p>
-    <p id="stale-note" hidden></p>
-    <button id="sync-now" type="button" hidden>Sync now</button>
-  </header>
-
-  <p id="offline-note" hidden></p>
-
-  <section id="enroll-section" hidden>
-    <h2>Enroll this device</h2>
-    <form id="enroll-form">
-      <label>Enrollment code <input id="enroll-code" autocomplete="off" placeholder="TRV-XXXX-XXXX"></label>
-      <label>Device name <input id="device-name" autocomplete="off" placeholder="e.g. Dad's iPhone"></label>
-      <button type="submit">Enroll</button>
-    </form>
-    <p id="enroll-error"></p>
-  </section>
-
-  <section id="passcode-section" hidden>
-    <h2>Sign in</h2>
-    <p>Offline the app shows cached trips; signing in enables syncing.</p>
-    <form id="passcode-form">
-      <label>Family passcode <input id="passcode-input" type="password" autocomplete="off"></label>
-      <button type="submit">Sign in</button>
-    </form>
-    <p id="session-status"></p>
-  </section>
-
-  <section id="trips-section" hidden>
-    <h2>Trips</h2>
-    <p id="schedule-mode" hidden></p>
-    <div id="trips"></div>
-  </section>
-
-  <section id="documents-section" hidden>
-    <h2>Travel documents</h2>
-    <p id="documents-mode" hidden></p>
-    <div id="documents"></div>
-  </section>
-
-  <section id="compose-section" hidden>
-    <h2>Add journal entry</h2>
-    <form id="entry-form">
-      <select id="entry-trip"></select>
-      <textarea id="entry-text" placeholder="What happened today?"></textarea>
-      <button type="submit">Save entry</button>
-    </form>
-    <p id="entry-note"></p>
-
-    <h2>New trip <small>(parent devices)</small></h2>
-    <form id="trip-form" hidden>
-      <input id="trip-title" placeholder="Trip title">
-      <input id="trip-destination" placeholder="Destination">
-      <input id="trip-start" placeholder="YYYY-MM-DD">
-      <input id="trip-timezone" placeholder="Local time zone, e.g. America/New_York">
-      <textarea id="trip-emergency" placeholder="Emergency meeting instructions"></textarea>
-      <button type="submit">Save trip</button>
-    </form>
-    <p id="trip-note"></p>
-
-    <div id="itinerary-forms" hidden>
-      <h2>Itinerary <small>(parent devices)</small></h2>
-      <p id="itinerary-note"></p>
-
-      <h3>Add or edit a day</h3>
-      <form id="day-form">
-        <select id="day-trip"></select>
-        <input id="day-date" placeholder="Day date YYYY-MM-DD">
-        <input id="day-timezone" placeholder="Time zone, e.g. America/New_York (blank = trip zone)">
-        <input id="day-title" placeholder="Day title (optional)">
-        <textarea id="day-notes" placeholder="Day notes"></textarea>
-        <button type="submit">Save day</button>
-      </form>
-      <p id="day-note"></p>
-
-      <h3>Add or edit an activity</h3>
-      <form id="activity-form">
-        <select id="activity-trip"></select>
-        <input id="activity-date" placeholder="Activity date YYYY-MM-DD">
-        <input id="activity-timezone" placeholder="Time zone (blank = trip zone)">
-        <input id="activity-title" placeholder="Activity title">
-        <input id="activity-start" placeholder="Start time HH:MM">
-        <input id="activity-end" placeholder="End time HH:MM">
-        <input id="activity-location" placeholder="Meeting location">
-        <input id="activity-address" placeholder="Address">
-        <textarea id="activity-notes" placeholder="Activity notes"></textarea>
-        <button type="submit">Save activity</button>
-      </form>
-      <p id="activity-note"></p>
-
-      <h3>Add or edit a meeting point</h3>
-      <form id="meeting-form">
-        <select id="meeting-trip"></select>
-        <input id="meeting-label" placeholder="Meeting point name">
-        <input id="meeting-date" placeholder="Date YYYY-MM-DD (optional)">
-        <input id="meeting-time" placeholder="Time HH:MM (optional)">
-        <input id="meeting-timezone" placeholder="Time zone (blank = trip zone)">
-        <input id="meeting-address" placeholder="Address">
-        <textarea id="meeting-instructions" placeholder="Instructions"></textarea>
-        <label><input id="meeting-emergency" type="checkbox"> Emergency assembly point</label>
-        <button type="submit">Save meeting point</button>
-      </form>
-      <p id="meeting-note"></p>
+  <header class="top">
+    <span id="me-badge" class="avatar" aria-hidden="true">D</span>
+    <div class="top-text">
+      <h1>Family Hub</h1>
+      <p id="trip-line" class="trip-line"></p>
     </div>
+    <button id="sea-chip" class="sea-chip calm" type="button" data-open="sea-sheet" aria-describedby="sea-note">
+      <span aria-hidden="true">〰</span> <span id="sea-word">Calm</span>
+    </button>
+    <button id="open-cabin" class="icon-btn" type="button" data-open="cabin-sheet" aria-label="Captain's cabin (parents)" hidden>
+      <span aria-hidden="true">⚓</span>
+    </button>
+  </header>
+  <p id="sea-note" class="sea-note" role="status"></p>
+  <p id="offline-note" class="banner" hidden></p>
+
+  <main class="stage">
+    <section id="enroll-section" class="onboard card" hidden>
+      <p class="wave" aria-hidden="true">🌴🚢🌊</p>
+      <h2>Welcome aboard!</h2>
+      <p>Ask a parent for this phone's one-time code. It looks like TRV-XXXX-XXXX.</p>
+      <form id="enroll-form" class="stack">
+        <label>One-time code <input id="enroll-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="13" placeholder="TRV-XXXX-XXXX"></label>
+        <label>Whose phone is this? <input id="device-name" autocomplete="off" maxlength="60" placeholder="e.g. Maya's iPad"></label>
+        <button class="btn primary" type="submit">Join the family</button>
+      </form>
+      <p id="enroll-error" class="note bad" role="alert"></p>
+    </section>
+
+    <section id="passcode-section" class="onboard card" hidden>
+      <h2>Sign in to sync</h2>
+      <p>You can look around without signing in. Enter the family passcode to share your check-ins and stories.</p>
+      <form id="passcode-form" class="stack">
+        <label>Family passcode <input id="passcode-input" type="password" autocomplete="off"></label>
+        <button class="btn primary" type="submit">Sign in</button>
+      </form>
+      <p id="session-status" class="note"></p>
+    </section>
+
+    <div id="views" class="views" hidden>
+      <section id="home" class="view" aria-label="Family remote">
+        <div class="remote">
+          <button class="big b-teal" type="button" data-go="map">
+            <span class="b-icon" aria-hidden="true">🧭</span>
+            <span><strong>I'm heading to…</strong><small>Drop your pin on the ship</small></span>
+          </button>
+          <button class="big b-coral" type="button" data-open="story-sheet">
+            <span class="b-icon" aria-hidden="true">📖</span>
+            <span><strong>Today's story</strong><small id="story-hint">Add a moment from today</small></span>
+          </button>
+          <button class="big b-card" type="button" data-open="packing-sheet">
+            <span class="b-icon mango" aria-hidden="true">🧳</span>
+            <span><strong>Packing list</strong><small id="packing-hint">Nothing on the list yet</small></span>
+          </button>
+          <button class="big b-card" type="button" data-open="wifi-sheet">
+            <span class="b-icon sky" aria-hidden="true">📶</span>
+            <span><strong>Join the Wi-Fi</strong><small>Get the QR from a parent</small></span>
+          </button>
+        </div>
+      </section>
+
+      <section id="map" class="view" aria-label="Ship map">
+        <div class="seg" role="group" aria-label="Map">
+          <button id="mode-ship" class="seg-btn" type="button" aria-pressed="true">On the ship</button>
+          <button id="mode-shore" class="seg-btn" type="button" aria-pressed="false">Ashore</button>
+        </div>
+        <div id="ship-view">
+          <svg class="ship" viewBox="0 0 320 150" role="img" aria-label="Side view of the ship">
+            <circle class="sun" cx="40" cy="28" r="14"/>
+            <path class="slide" d="M214 36 q14 -20 30 0" fill="none" stroke-width="6" stroke-linecap="round"/>
+            <rect class="funnel" x="160" y="22" width="22" height="16" rx="3"/>
+            <rect class="deck-top" x="96" y="38" width="150" height="16" rx="6"/>
+            <rect class="deck-mid" x="66" y="54" width="210" height="18" rx="6"/>
+            <path class="hull" d="M30 72 h270 l-22 40 h-224 z"/>
+            <rect class="band" x="44" y="94" width="244" height="6"/>
+            <circle class="porthole" cx="92" cy="84" r="4"/><circle class="porthole" cx="126" cy="84" r="4"/>
+            <circle class="home-dot" cx="160" cy="84" r="6"/><circle class="porthole" cx="194" cy="84" r="4"/>
+            <circle class="porthole" cx="228" cy="84" r="4"/>
+            <path class="sea" d="M0 118 q20 -10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 v32 h-320 z"/>
+          </svg>
+          <p class="hint">Tap where you're heading. Faded pins are older check-ins.</p>
+          <div id="ship-decks" class="decks"></div>
+        </div>
+        <div id="shore-view" hidden>
+          <p id="port-name" class="port-name">In port</p>
+          <div id="shore-places" class="decks"></div>
+        </div>
+        <button class="btn ghost wide" type="button" data-open="elsewhere-sheet">📍 Somewhere else</button>
+        <div id="elsewhere-pins" class="pins loose"></div>
+      </section>
+
+      <section id="feed" class="view" aria-label="Postcard feed">
+        <div class="feed-head">
+          <h2>Postcards</h2>
+          <button class="btn chip-btn" type="button" data-open="story-sheet">✏️ Add story</button>
+        </div>
+        <div id="postcards" class="postcards"></div>
+        <details class="plan" open>
+          <summary>Trip plan &amp; meeting points</summary>
+          <section id="trips-section">
+            <p id="schedule-mode" class="note" hidden></p>
+            <div id="trips"></div>
+          </section>
+        </details>
+        <details class="plan">
+          <summary>Travel documents</summary>
+          <section id="documents-section" hidden>
+            <p id="documents-mode" class="note" hidden></p>
+            <div id="documents"></div>
+          </section>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <nav id="tabbar" class="tabbar" aria-label="Views" hidden>
+    <button id="tab-home" type="button" data-go="home" aria-current="page"><span aria-hidden="true">🎛️</span>Remote</button>
+    <button id="tab-map" type="button" data-go="map"><span aria-hidden="true">🚢</span>Ship map</button>
+    <button id="tab-feed" type="button" data-go="feed"><span aria-hidden="true">💌</span>Postcards</button>
+  </nav>
+
+  <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+
+  <!-- Sheets: one job each, then back home. -->
+  <section id="sea-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sea-title" hidden>
+    <div class="sheet-card">
+      <h2 id="sea-title">Sea conditions</h2>
+      <p>Calm: everything is shared. Choppy: changes are waiting on this phone and share when you're back near the cabin Wi-Fi. Stormy: something needs a grown-up.</p>
+      <p id="net-status" class="note"></p>
+      <p id="sync-status" class="note"></p>
+      <p id="last-synced" class="note"></p>
+      <p id="stale-note" class="banner" hidden></p>
+      <button id="sync-now" class="btn primary" type="button" hidden>Sync now</button>
+      <button class="btn ghost" type="button" data-close>Close</button>
+    </div>
+  </section>
+
+  <section id="elsewhere-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="elsewhere-title" hidden>
+    <div class="sheet-card">
+      <h2 id="elsewhere-title">Somewhere else</h2>
+      <form id="checkin-form" class="stack">
+        <label>Where are you heading? <input id="checkin-place" maxlength="120" autocomplete="off" placeholder="e.g. Ice cream on deck 15"></label>
+        <button class="btn primary" type="submit">Drop my pin</button>
+      </form>
+      <p id="checkin-note" class="note bad" role="alert"></p>
+      <button class="btn ghost" type="button" data-close>Cancel</button>
+    </div>
+  </section>
+
+  <section id="story-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="story-title" hidden>
+    <div class="sheet-card">
+      <h2 id="story-title">Today's story</h2>
+      <form id="entry-form" class="stack">
+        <label>Trip <select id="entry-trip"></select></label>
+        <label>What happened? <textarea id="entry-text" maxlength="4000" rows="5" placeholder="Turtles! Waterslides! Tell it like a postcard."></textarea></label>
+        <button class="btn coral" type="submit">Send postcard</button>
+      </form>
+      <p id="entry-note" class="note bad" role="alert"></p>
+      <button class="btn ghost" type="button" data-close>Cancel</button>
+    </div>
+  </section>
+
+  <section id="packing-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="packing-title" hidden>
+    <div class="sheet-card">
+      <h2 id="packing-title">Packing list</h2>
+      <ul id="packing-list" class="packing"></ul>
+      <form id="packing-form" class="row-form">
+        <label class="sr-only" for="packing-label">New item</label>
+        <input id="packing-label" maxlength="200" autocomplete="off" placeholder="Add an item">
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+      <p id="packing-note" class="note bad" role="alert"></p>
+      <button class="btn ghost" type="button" data-close>Done</button>
+    </div>
+  </section>
+
+  <section id="wifi-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="wifi-title" hidden>
+    <div class="sheet-card">
+      <h2 id="wifi-title">Join the Wi-Fi</h2>
+      <p id="wifi-text"></p>
+      <button class="btn ghost" type="button" data-close>Got it</button>
+    </div>
+  </section>
+
+  <section id="cabin-sheet" class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="cabin-title" hidden>
+    <div class="sheet-card">
+      <h2 id="cabin-title">⚓ Captain's cabin</h2>
+      <p class="note">Parents only.</p>
+
+      <h3>Family phones</h3>
+      <ul id="cabin-devices" class="devices"></ul>
+      <div class="btn-row">
+        <button id="mint-child" class="btn primary" type="button">New kid code</button>
+        <button id="mint-parent" class="btn ghost" type="button">New parent code</button>
+      </div>
+      <p id="cabin-code" class="code" hidden></p>
+      <button id="hide-code" class="btn ghost" type="button" hidden>Hide code</button>
+      <p id="cabin-note" class="note" role="status"></p>
+
+      <h3>Router, Wi-Fi QR &amp; privacy</h3>
+      <p class="note">Router health, internet status, connected devices, the Wi-Fi QR with its printable door sheet, and the VPN, ad blocking and Tailscale switches are on the router's own Captain's cabin page. That page has its own parents-only address, so this family app never holds router passwords.</p>
+
+      <h3>Trip planner</h3>
+      <form id="trip-form" class="stack" hidden>
+        <input id="trip-title" maxlength="120" placeholder="Trip title">
+        <input id="trip-destination" maxlength="120" placeholder="Destination">
+        <input id="trip-start" placeholder="Start date YYYY-MM-DD">
+        <input id="trip-timezone" placeholder="Time zone, e.g. America/New_York">
+        <textarea id="trip-emergency" maxlength="2000" placeholder="Emergency meeting instructions"></textarea>
+        <button class="btn primary" type="submit">Save trip</button>
+      </form>
+      <p id="trip-note" class="note"></p>
+
+      <div id="itinerary-forms" hidden>
+        <p id="itinerary-note" class="note"></p>
+        <details>
+          <summary>Add or edit a day</summary>
+          <form id="day-form" class="stack">
+            <select id="day-trip"></select>
+            <input id="day-date" placeholder="Day date YYYY-MM-DD">
+            <input id="day-timezone" placeholder="Time zone (blank = trip zone)">
+            <input id="day-title" maxlength="120" placeholder="Port or day title, e.g. Cozumel">
+            <textarea id="day-notes" maxlength="2000" placeholder="Day notes"></textarea>
+            <button class="btn primary" type="submit">Save day</button>
+          </form>
+          <p id="day-note" class="note"></p>
+        </details>
+        <details>
+          <summary>Add or edit an activity</summary>
+          <form id="activity-form" class="stack">
+            <select id="activity-trip"></select>
+            <input id="activity-date" placeholder="Activity date YYYY-MM-DD">
+            <input id="activity-timezone" placeholder="Time zone (blank = trip zone)">
+            <input id="activity-title" maxlength="160" placeholder="Activity title">
+            <input id="activity-start" placeholder="Start time HH:MM">
+            <input id="activity-end" placeholder="End time HH:MM">
+            <input id="activity-location" maxlength="160" placeholder="Meeting location">
+            <input id="activity-address" maxlength="300" placeholder="Address">
+            <textarea id="activity-notes" maxlength="2000" placeholder="Activity notes"></textarea>
+            <button class="btn primary" type="submit">Save activity</button>
+          </form>
+          <p id="activity-note" class="note"></p>
+        </details>
+        <details>
+          <summary>Add or edit a meeting point</summary>
+          <form id="meeting-form" class="stack">
+            <select id="meeting-trip"></select>
+            <input id="meeting-label" maxlength="120" placeholder="Meeting point name">
+            <input id="meeting-date" placeholder="Date YYYY-MM-DD (optional)">
+            <input id="meeting-time" placeholder="Time HH:MM (optional)">
+            <input id="meeting-timezone" placeholder="Time zone (blank = trip zone)">
+            <input id="meeting-address" maxlength="300" placeholder="Address">
+            <textarea id="meeting-instructions" maxlength="2000" placeholder="Instructions"></textarea>
+            <label class="check"><input id="meeting-emergency" type="checkbox"> Emergency assembly point</label>
+            <button class="btn primary" type="submit">Save meeting point</button>
+          </form>
+          <p id="meeting-note" class="note"></p>
+        </details>
+      </div>
 
     <div id="wallet-forms" hidden>
       <h2>Tickets, reservations &amp; documents <small>(parent devices)</small></h2>
       <p id="wallet-note">Everything here is saved on this device for offline use. Booking references and document numbers stay masked until you reveal them; a document number needs a parent sign-in.</p>
 
       <h3>Add or edit a ticket</h3>
-      <form id="ticket-form">
+      <form id="ticket-form" class="stack">
         <select id="ticket-trip"></select>
         <select id="ticket-kind">
           <option value="flight">Flight</option>
@@ -153,7 +312,7 @@
       <p id="ticket-note"></p>
 
       <h3>Add or edit a reservation</h3>
-      <form id="reservation-form">
+      <form id="reservation-form" class="stack">
         <select id="reservation-trip"></select>
         <select id="reservation-kind">
           <option value="lodging">Lodging</option>
@@ -177,7 +336,7 @@
       <p id="reservation-note"></p>
 
       <h3>Add or edit a travel document</h3>
-      <form id="document-form">
+      <form id="document-form" class="stack">
         <select id="document-kind">
           <option value="passport">Passport</option>
           <option value="visa">Visa</option>
@@ -196,6 +355,8 @@
         <button type="submit">Save document</button>
       </form>
       <p id="document-note"></p>
+    </div>
+      <button class="btn ghost" type="button" data-close>Close cabin</button>
     </div>
   </section>
 </body>

@@ -56,6 +56,7 @@ export const RECORD_TYPES = [
   "ticket",
   "reservation",
   "travel-document",
+  "check-in",
 ];
 
 // Closed enums keep the wallet renderable by every device. An unknown kind
@@ -306,6 +307,7 @@ function validateFields(type, fields) {
   if (type === "journal-entry") {
     if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
     str(fields.text, { label: "text", required: true, max: 4000 });
+    str(fields.who, { label: "who", required: false, max: 60 });
     if (typeof fields.at !== "number" || !Number.isInteger(fields.at) || fields.at < 0) {
       throw new RecordError("invalid_fields", "at must be an epoch ms integer");
     }
@@ -423,6 +425,16 @@ function validateFields(type, fields) {
     }
     return;
   }
+  if (type === "check-in") {
+    // "I'm heading to…" pin on the ship map or port view.
+    if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
+    str(fields.place, { label: "place", required: true, max: 120 });
+    str(fields.who, { label: "who", required: false, max: 60 });
+    if (typeof fields.at !== "number" || !Number.isInteger(fields.at) || fields.at < 0) {
+      throw new RecordError("invalid_fields", "at must be an epoch ms integer");
+    }
+    return;
+  }
   throw new RecordError("unknown_type", type);
 }
 
@@ -502,7 +514,7 @@ export function authorizeMutation(record, role, existing) {
   if (role === "parent") return { ok: true };
   if (role !== "child") return { ok: false, reason: "role_forbidden" };
   if (record.deleted) return { ok: false, reason: "role_forbidden" }; // children cannot tombstone
-  if (record.type !== "journal-entry" && record.type !== "packing-item") {
+  if (record.type !== "journal-entry" && record.type !== "packing-item" && record.type !== "check-in") {
     return { ok: false, reason: "role_forbidden" }; // children cannot create/edit trips, itinerary or wallet records
   }
   // Children may only mutate records they authored (server re-stamps

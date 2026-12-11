@@ -14,10 +14,12 @@
  * - responses are `no-store` with a strict Content-Security-Policy;
  * - nothing is logged except the startup line (no credentials, no bodies).
  *
- * The optional `credentialProvider`, `networkProvider`, and `trafficProvider`
- * exist only for contract tests/demos of the future authenticated allowlisted
- * operations (`wifi.credentials`, `network.status`, `network.traffic`). They are
- * never enabled by the CLI and never read a real router.
+ * The optional `credentialProvider`, `networkProvider`, `trafficProvider`,
+ * `wireguardProvider`, `wireguardToggleProvider`, `adguardProvider`,
+ * `adguardToggleProvider`, `tailscaleProvider`, `tailscaleExitNodeProvider`,
+ * and `mediaProvider` exist only for contract tests/demos of the future
+ * authenticated allowlisted operations. They are never enabled by the CLI and
+ * never read a real router.
  */
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -43,7 +45,7 @@ import { isLanAddress } from "../server/net.js";
 const HERE = new URL("./", import.meta.url);
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
 
-const CONTENT_SECURITY_POLICY = [
+export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
@@ -54,7 +56,7 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-const STATIC_FILES = new Map(
+export const STATIC_FILES = new Map(
   [
     ["/", "index.html", "text/html; charset=utf-8"],
     ["/index.html", "index.html", "text/html; charset=utf-8"],
@@ -64,11 +66,25 @@ const STATIC_FILES = new Map(
     ["/dashboard.js", "dashboard.js", "text/javascript; charset=utf-8"],
     ["/network.js", "network.js", "text/javascript; charset=utf-8"],
     ["/network-view.js", "network-view.js", "text/javascript; charset=utf-8"],
+    ["/services.js", "services.js", "text/javascript; charset=utf-8"],
+    ["/services-view.js", "services-view.js", "text/javascript; charset=utf-8"],
     ["/wifi-qr.js", "wifi-qr.js", "text/javascript; charset=utf-8"],
+    // WS5 family portal: a separate read-only page, no admin controls.
+    ["/family", "family/index.html", "text/html; charset=utf-8"],
+    ["/family/", "family/index.html", "text/html; charset=utf-8"],
+    ["/family/index.html", "family/index.html", "text/html; charset=utf-8"],
+    ["/family/family.css", "family/family.css", "text/css; charset=utf-8"],
+    ["/family/family.js", "family/family.js", "text/javascript; charset=utf-8"],
+    ["/family/portal.js", "family/portal.js", "text/javascript; charset=utf-8"],
+    [
+      "/family/portal-view.js",
+      "family/portal-view.js",
+      "text/javascript; charset=utf-8",
+    ],
   ].map(([route, file, type]) => [route, { file, type }]),
 );
 
-function applyStaticHeaders(res) {
+export function applyStaticHeaders(res) {
   setSecurityHeaders(res);
   res.setHeader("content-security-policy", CONTENT_SECURITY_POLICY);
   res.setHeader("cross-origin-opener-policy", "same-origin");
@@ -76,7 +92,7 @@ function applyStaticHeaders(res) {
   res.setHeader("permissions-policy", "camera=(), microphone=(), geolocation=()");
 }
 
-async function serveStatic(req, res, path) {
+export async function serveStatic(req, res, path) {
   const asset = STATIC_FILES.get(path);
   if (!asset) {
     res.writeHead(404, {
@@ -139,7 +155,7 @@ function requireCsrf(req, session) {
  * guard, session, CSRF, method, and body limits as WS1. Request content is
  * drained and ignored: no value from the body reaches a provider.
  */
-async function requirePreviewSession(req, sessions, config) {
+async function requirePreviewSession(req, sessions, config, onBody) {
   if (req.method !== "POST") {
     throw new HttpError(405, "method_not_allowed", "Method not allowed");
   }
@@ -152,8 +168,26 @@ async function requirePreviewSession(req, sessions, config) {
   }
   const session = requireSession(req, sessions, config);
   requireCsrf(req, session);
-  await readJsonBody(req, { maxBodyBytes: config.maxBodyBytes });
+  const body = await readJsonBody(req, { maxBodyBytes: config.maxBodyBytes });
+  if (onBody) onBody(body);
   return session;
+}
+
+/** Body schema for `tailscale.exit.select`: exactly `{ nodeKey }`, bounded. */
+function parseExitSelectBody(body) {
+  const keys =
+    body && typeof body === "object" && !Array.isArray(body)
+      ? Object.keys(body)
+      : [];
+  if (
+    keys.length !== 1 ||
+    keys[0] !== "nodeKey" ||
+    typeof body.nodeKey !== "string" ||
+    !/^[A-Za-z0-9]{1,64}$/.test(body.nodeKey)
+  ) {
+    throw new HttpError(400, "invalid_body", "Invalid request body");
+  }
+  return { nodeKey: body.nodeKey };
 }
 
 /**
@@ -182,9 +216,10 @@ async function handleCredentialPreview(
 }
 
 /**
- * Preview-only stand-in for the WS3 `network.status` / `network.traffic` reads.
- * The provider receives only the authenticated session and clock; request
- * bodies are ignored, so there is no argument-injection surface.
+ * Preview-only stand-in for the WS3 `network.status` / `network.traffic` reads
+ * and the WS5 `media.status` read. The provider receives only the authenticated
+ * session and clock; request bodies are ignored, so there is no
+ * argument-injection surface.
  */
 async function handleNetworkPreview(
   req,
@@ -205,6 +240,43 @@ async function handleNetworkPreview(
   return sendJson(res, 200, { operation: operationId, result });
 }
 
+/**
+ * Preview-only stand-in for the WS4 service status/toggle operations.
+ *
+ * The same LAN guard, session, CSRF, method, and body limits as WS1 apply.
+ * The body is drained and ignored unless the operation declares a `bodySchema`
+ * (only `tailscale.exit.select`), which must accept it before any provider
+ * runs. A real adapter must re-verify the node key against a fresh probe.
+ */
+async function handleServicePreview(
+  req,
+  res,
+  { provider, operationId, bodySchema, sessions, config, now },
+) {
+  let args = {};
+  const session = await requirePreviewSession(
+    req,
+    sessions,
+    config,
+    bodySchema
+      ? (body) => {
+          args = bodySchema(body);
+        }
+      : undefined,
+  );
+
+  let result;
+  try {
+    result = await provider({ session, now, operationId, ...args });
+  } catch {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  if (!result || typeof result !== "object") {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  return sendJson(res, 200, { operation: operationId, result });
+}
+
 export async function startPreviewServer({
   host = "127.0.0.1",
   port = 8788,
@@ -212,6 +284,13 @@ export async function startPreviewServer({
   credentialProvider = null,
   networkProvider = null,
   trafficProvider = null,
+  mediaProvider = null,
+  wireguardProvider = null,
+  wireguardToggleProvider = null,
+  adguardProvider = null,
+  adguardToggleProvider = null,
+  tailscaleProvider = null,
+  tailscaleExitNodeProvider = null,
   now = () => Date.now(),
 } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) {
@@ -262,6 +341,93 @@ export async function startPreviewServer({
           return await handleNetworkPreview(req, res, {
             provider: trafficProvider,
             operationId: "network.traffic",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (mediaProvider && path === "/api/operations/media.status") {
+          return await handleNetworkPreview(req, res, {
+            provider: mediaProvider,
+            operationId: "media.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (wireguardProvider && path === "/api/operations/wireguard.status") {
+          return await handleServicePreview(req, res, {
+            provider: wireguardProvider,
+            operationId: "wireguard.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          wireguardToggleProvider &&
+          (path === "/api/operations/wireguard.enable" ||
+            path === "/api/operations/wireguard.disable")
+        ) {
+          return await handleServicePreview(req, res, {
+            provider: wireguardToggleProvider,
+            operationId: path.slice("/api/operations/".length),
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (adguardProvider && path === "/api/operations/adguard.status") {
+          return await handleServicePreview(req, res, {
+            provider: adguardProvider,
+            operationId: "adguard.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          adguardToggleProvider &&
+          (path === "/api/operations/adguard.protection.enable" ||
+            path === "/api/operations/adguard.protection.disable")
+        ) {
+          return await handleServicePreview(req, res, {
+            provider: adguardToggleProvider,
+            operationId: path.slice("/api/operations/".length),
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (tailscaleProvider && path === "/api/operations/tailscale.status") {
+          return await handleServicePreview(req, res, {
+            provider: tailscaleProvider,
+            operationId: "tailscale.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          tailscaleExitNodeProvider &&
+          path === "/api/operations/tailscale.exit.clear"
+        ) {
+          return await handleServicePreview(req, res, {
+            provider: tailscaleExitNodeProvider,
+            operationId: "tailscale.exit.clear",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          tailscaleExitNodeProvider &&
+          path === "/api/operations/tailscale.exit.select"
+        ) {
+          return await handleServicePreview(req, res, {
+            provider: tailscaleExitNodeProvider,
+            operationId: "tailscale.exit.select",
+            bodySchema: parseExitSelectBody,
             sessions,
             config,
             now,

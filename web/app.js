@@ -12,10 +12,13 @@ import { createApiClient } from "./api.js";
 import { createDashboard } from "./dashboard.js";
 import { createNetworkMonitor } from "./network.js";
 import { createNetworkView } from "./network-view.js";
+import { createServiceMonitor } from "./services.js";
+import { createServiceView } from "./services-view.js";
 import { qrToSvg } from "./wifi-qr.js";
 
 const SECRET_VISIBLE_MS = 60_000;
 const NETWORK_POLL_MS = 5_000;
+const SERVICE_POLL_MS = 15_000;
 
 const MESSAGES = Object.freeze({
   authentication_required: {
@@ -118,6 +121,11 @@ const elements = {
   qrOutput: byId("qr-output"),
   printQr: byId("print-qr"),
   networkRefresh: byId("network-refresh"),
+  wireguardToggle: byId("wireguard-toggle"),
+  adguardToggle: byId("adguard-toggle"),
+  tailscaleExitSelect: byId("tailscale-exit"),
+  tailscaleExitApply: byId("tailscale-exit-apply"),
+  tailscaleExitClear: byId("tailscale-exit-clear"),
 };
 
 const api = createApiClient();
@@ -127,9 +135,16 @@ const networkMonitor = createNetworkMonitor({
   isSignedIn: () => dashboard.getState().phase === "ready",
 });
 const networkView = createNetworkView({ document });
+const serviceMonitor = createServiceMonitor({
+  api,
+  isSignedIn: () => dashboard.getState().phase === "ready",
+});
+const serviceView = createServiceView({ document });
 let hideTimer = null;
 let networkTimer = null;
 let networkPolling = false;
+let serviceTimer = null;
+let servicePolling = false;
 let pending = false;
 
 function messageFor(code) {
@@ -238,12 +253,84 @@ function startNetworkPolling() {
   }, NETWORK_POLL_MS);
 }
 
+function stopServiceTimer() {
+  if (serviceTimer !== null) {
+    clearInterval(serviceTimer);
+    serviceTimer = null;
+  }
+}
+
+async function pollServices() {
+  if (servicePolling) return;
+  if (dashboard.getState().phase !== "ready") {
+    stopServiceTimer();
+    return;
+  }
+
+  servicePolling = true;
+  let result;
+  try {
+    result = await serviceMonitor.refresh();
+  } catch {
+    result = { ok: false, code: "network_error" };
+  } finally {
+    servicePolling = false;
+  }
+
+  if (dashboard.getState().phase !== "ready") {
+    stopServiceTimer();
+    render();
+    return;
+  }
+
+  render();
+
+  if (!result.ok && result.code === "authentication_required") {
+    stopServiceTimer();
+    await dashboard.resume();
+    render();
+  }
+}
+
+function startServicePolling() {
+  stopServiceTimer();
+  if (dashboard.getState().phase !== "ready") return;
+  void pollServices();
+  serviceTimer = setInterval(() => {
+    if (document.hidden) return;
+    void pollServices();
+  }, SERVICE_POLL_MS);
+}
+
+async function runServiceAction(action) {
+  if (pending) return;
+  if (dashboard.getState().phase !== "ready") return;
+  pending = true;
+  const promise = action();
+  render();
+  let result;
+  try {
+    result = await promise;
+  } catch {
+    result = { ok: false, code: "action_failed" };
+  } finally {
+    pending = false;
+  }
+  if (!result.ok && result.code === "authentication_required") {
+    stopServiceTimer();
+    await dashboard.resume();
+  }
+  render();
+}
+
 function render() {
   const state = dashboard.getState();
   const signedIn = state.phase === "ready";
 
   if (!signedIn) networkMonitor.reset();
   networkView.render(networkMonitor.getState());
+  if (!signedIn) serviceMonitor.reset();
+  serviceView.render(serviceMonitor.getState());
 
   elements.loginView.hidden = signedIn;
   elements.dashboardView.hidden = !signedIn;
@@ -320,6 +407,7 @@ async function refreshAfterAuth() {
   if (dashboard.getState().phase === "ready") {
     elements.dashboardHeading.focus();
     startNetworkPolling();
+    startServicePolling();
   }
 }
 
@@ -350,9 +438,11 @@ elements.loginForm.addEventListener("submit", async (event) => {
 elements.signOut.addEventListener("click", async () => {
   stopHideTimer();
   stopNetworkTimer();
+  stopServiceTimer();
   pending = true;
   await dashboard.signOut();
   networkMonitor.reset();
+  serviceMonitor.reset();
   pending = false;
   render();
   elements.loginUsername.focus();
@@ -360,6 +450,27 @@ elements.signOut.addEventListener("click", async () => {
 
 elements.networkRefresh.addEventListener("click", () => {
   void pollNetwork();
+});
+
+elements.wireguardToggle.addEventListener("click", () => {
+  void runServiceAction(() => serviceMonitor.toggleWireguard());
+});
+
+elements.adguardToggle.addEventListener("click", () => {
+  void runServiceAction(() => serviceMonitor.toggleAdguard());
+});
+
+elements.tailscaleExitApply.addEventListener("click", () => {
+  const key = elements.tailscaleExitSelect.value;
+  void runServiceAction(() =>
+    key === ""
+      ? serviceMonitor.clearExitNode()
+      : serviceMonitor.selectExitNode(key),
+  );
+});
+
+elements.tailscaleExitClear.addEventListener("click", () => {
+  void runServiceAction(() => serviceMonitor.clearExitNode());
 });
 
 elements.reveal.addEventListener("click", async () => {
@@ -433,21 +544,27 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopHideTimer();
     stopNetworkTimer();
+    stopServiceTimer();
     dashboard.clearSecret();
     render();
   } else if (dashboard.getState().phase === "ready") {
     startNetworkPolling();
+    startServicePolling();
   }
 });
 
 window.addEventListener("pagehide", () => {
   stopHideTimer();
   stopNetworkTimer();
+  stopServiceTimer();
   dashboard.clearSecret();
 });
 
 render();
 dashboard.resume().then(() => {
   render();
-  if (dashboard.getState().phase === "ready") startNetworkPolling();
+  if (dashboard.getState().phase === "ready") {
+    startNetworkPolling();
+    startServicePolling();
+  }
 });

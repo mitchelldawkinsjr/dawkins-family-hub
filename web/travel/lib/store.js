@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   records: "dfh.travel.records.v1",
   outbox: "dfh.travel.outbox.v1",
   device: "dfh.travel.device.v1",
+  deviceName: "dfh.travel.device-name.v1",
   cursor: "dfh.travel.cursor.v1",
   quarantine: "dfh.travel.quarantine.v1",
   // Non-secret freshness marker for the read-only schedule. No credential or
@@ -83,6 +84,13 @@ export function createLocalStore({ storage, limits = LIMITS }) {
     },
     setDeviceId(id) {
       writeJson(storage, STORAGE_KEYS.device, id);
+    },
+    getDeviceName() {
+      const value = readJson(storage, STORAGE_KEYS.deviceName, "");
+      return typeof value === "string" ? value : "";
+    },
+    setDeviceName(name) {
+      writeJson(storage, STORAGE_KEYS.deviceName, String(name).slice(0, 60));
     },
     getCursor() {
       return readJson(storage, STORAGE_KEYS.cursor, 0);

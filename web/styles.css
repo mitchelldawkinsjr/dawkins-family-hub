@@ -1,37 +1,37 @@
 :root {
   color-scheme: light dark;
-  --bg: #f3f1e8;
-  --surface: #fffdf7;
+  --bg: #fff6e5;
+  --surface: #fffdf8;
   --surface-strong: #ffffff;
-  --ink: #17251d;
-  --ink-soft: #50605a;
-  --line: #d8d5c8;
-  --accent: #1d6b4f;
+  --ink: #0b3c49;
+  --ink-soft: #3d6470;
+  --line: #ead9b8;
+  --accent: #00838a;
   --accent-ink: #ffffff;
-  --accent-soft: #e2efe7;
-  --danger: #8f2d1e;
-  --danger-soft: #fbe9e4;
-  --radius: 18px;
-  --shadow: 0 1px 2px rgb(23 37 29 / 8%), 0 12px 30px rgb(23 37 29 / 6%);
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+  --accent-soft: #d3f3f1;
+  --danger: #a02a1c;
+  --danger-soft: #ffe4df;
+  --radius: 22px;
+  --shadow: 0 4px 0 rgb(11 60 73 / 12%);
+  --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1713;
-    --surface: #16221c;
-    --surface-strong: #1b2a23;
-    --ink: #e8f1eb;
-    --ink-soft: #a6b8ae;
-    --line: #2c3d34;
-    --accent: #78d2a7;
-    --accent-ink: #0f1713;
-    --accent-soft: #1e3429;
-    --danger: #ffb4a3;
-    --danger-soft: #3a1f1a;
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 16px 36px rgb(0 0 0 / 28%);
+    --bg: #0a1f2b;
+    --surface: #12303d;
+    --surface-strong: #173a49;
+    --ink: #f2fbfa;
+    --ink-soft: #b5d3d6;
+    --line: #24505f;
+    --accent: #3fd9d4;
+    --accent-ink: #0a1f2b;
+    --accent-soft: #123f48;
+    --danger: #ff8a7a;
+    --danger-soft: #4a1c18;
+    --shadow: 0 4px 0 rgb(0 0 0 / 35%);
   }
 }
 
@@ -234,6 +234,7 @@ summary:focus-visible {
   background: var(--surface-strong);
   color: var(--ink);
   font-weight: 600;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -291,6 +292,15 @@ summary:focus-visible {
 
 .network-headline + .hint {
   margin-top: 2px;
+}
+
+.portal-card .actions {
+  margin: 12px 0 10px;
+}
+
+.portal-card .hint a {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .status-row {
@@ -388,6 +398,56 @@ summary:focus-visible {
 
 .traffic-row.is-reset td {
   color: var(--ink-soft);
+}
+
+.service-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+}
+
+.service-meta {
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.service-field {
+  margin-top: 14px;
+}
+
+.conflict-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.conflict-row {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-strong);
+  font-size: 0.86rem;
+}
+
+.conflict-row strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.conflict-row.is-conflict {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.conflict-row.is-warning {
+  background: var(--accent-soft);
 }
 
 .visually-hidden {
@@ -591,7 +651,9 @@ summary:focus-visible {
   #dashboard-view > .page-title,
   #dashboard-view > .share-card,
   #dashboard-view > .network-card,
-  #dashboard-view > .traffic-card {
+  #dashboard-view > .traffic-card,
+  #dashboard-view > .remote-card,
+  #dashboard-view > .adguard-card {
     grid-column: 1 / -1;
   }
 

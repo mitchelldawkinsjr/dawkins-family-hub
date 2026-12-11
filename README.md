@@ -4,7 +4,7 @@ Offline-first Beryl 7 (GL-MT3600BE) router dashboard and family entertainment
 portal. See the project epic for implementation scope. No router deployment or
 credentials are included.
 
-## Current status — WS1 foundation
+## Current status — WS1 foundation through the M3 release
 
 WS1 delivers the firmware discovery plan, threat model, mocked adapter
 contract, and an isolated HTTP service skeleton with:
@@ -18,10 +18,94 @@ contract, and an isolated HTTP service skeleton with:
 
 See:
 
+- [docs/README.md](docs/README.md) — shared index of docs, routes, config and
+  M1 test suites
 - [docs/SPEC.md](docs/SPEC.md) — product specification
 - [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) — assets, trust boundaries, threats
 - [docs/FIRMWARE-PROBES.md](docs/FIRMWARE-PROBES.md) — read-only hardware probes
 - [docs/WS1-SERVICE.md](docs/WS1-SERVICE.md) — API, configuration, and demo
+
+## M1 — dashboard and services
+
+The M1 browser streams build on the WS1 pipeline without changing its bind
+defaults, allowlist, credentials, or the existing test/build entry points:
+
+- WS2 — mobile dashboard, Wi-Fi status, authenticated credential reveal and a
+  locally generated Wi-Fi QR ([web/README.md](web/README.md));
+- WS3 — LAN/WAN/internet status, clients and per-interface traffic deltas;
+- WS4 — WireGuard, AdGuard Home and Tailscale status/toggles with conflict
+  detection.
+
+Each stream adds its suite under `tests/` and runs through the existing
+`npm test` command. WS6 mounts these cards behind the integrated LAN service and
+ships reversible deployment. The M1/M2 firmware operations are not in the
+allowlist yet: until a verified adapter adds them, the real service fails closed
+and the cards show "not available on this firmware". The file, route,
+configuration and migration map is in [docs/README.md](docs/README.md).
+
+## M2 — family portal
+
+WS5 adds a separate, read-only family page at `/family/` with:
+
+- Cinema SMB/DLNA instructions for Kodi, Infuse, Roku and VLC;
+- USB storage status (state, volume, filesystem, free/total space, read-only);
+- Little Sprouts same-Wi-Fi room instructions, with internet-offline and
+  LAN-down states kept distinct;
+- a printed Wi-Fi QR recommendation for joining a new device.
+
+The portal has no sign-in form, admin action, credential reveal, Wi-Fi QR
+payload or mutation. Static instructions work without a session; live storage
+and network badges require the existing server-confirmed session and use only
+the read-only `media.status` and `network.status` operations. No game/server
+changes. See [docs/WS5-FAMILY-PORTAL.md](docs/WS5-FAMILY-PORTAL.md).
+
+## M3 — release
+
+WS6 integrates the bundle behind a LAN-only service and makes deployment
+reversible:
+
+- [web/hub-service.mjs](web/hub-service.mjs) serves the exact static allowlist
+  and the real WS1 API on one origin. Loopback is the default; a private LAN
+  literal needs `HUB_ALLOW_LAN_BIND=true`; `0.0.0.0`, `::`, hostnames and public
+  addresses are refused.
+- [web/deploy.mjs](web/deploy.mjs) provides dry-run-first
+  `install`/`update`/`rollback`/`uninstall`/`status` with SHA-256 release
+  manifests, verified backups, atomic `current` switches and automatic rollback
+  when a health check fails.
+- The deploy tool writes a declarative LAN-only firewall scope but never applies
+  it. Router install, firewall changes and firmware writes remain owner-gated
+  hardware acceptance.
+- Operations beyond `system.status`, `wifi.status` and `wifi.restart` still fail
+  closed (`404 operation_not_found` / `409 capability_unsupported`) until a
+  verified firmware adapter adds them. No preview provider is mounted.
+
+See [docs/WS6-RELEASE.md](docs/WS6-RELEASE.md) for the deployment layout, backup
+semantics, LAN scope and the hardware acceptance checklist.
+
+```sh
+# Start the integrated LAN service on loopback.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node web/hub-service.mjs
+# open http://127.0.0.1:8787/
+
+# Prove the integration and reversible deployment end to end.
+node tests/ws6-release/demo.mjs --check
+
+# Plan a deployment; add --apply to write.
+node web/deploy.mjs install --root /srv/family-hub
+node web/deploy.mjs status --root /srv/family-hub
+```
+
+```sh
+# Preview the dashboard and the family portal on loopback.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+PREVIEW_PORT=8788 node web/serve.mjs
+# open http://127.0.0.1:8788/family/
+
+# Exercise the WS5 fixture end to end.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node tests/ws5-family/demo.mjs --check
+```
 
 ## Travel companion (V2 WS1)
 
@@ -86,3 +170,5 @@ owner gate. See [`AGENTS.md`](AGENTS.md) and [`docs/SPEC.md`](docs/SPEC.md).
 - No live router deployment by agents; hardware acceptance is owner-gated.
 - Local cinema SMB/DLNA and Little Sprouts same-Wi-Fi play must remain available
   without WAN.
+- The WS5 family portal is read-only: no admin actions, credentials, QR payloads
+  or service restarts, and no game/server changes.
