@@ -25,6 +25,8 @@ configuration and test suites is [../docs/README.md](../docs/README.md).
 | `family/family.css` | WS5 mobile and print layout |
 | `wifi-qr.js` | `WIFI:` payload escaping, dependency-free QR encoder (versions 1-10), SVG renderer |
 | `serve.mjs` | Local preview: static allowlist + the real WS1 app on loopback |
+| `hub-service.mjs` | WS6 integrated LAN service: same static allowlist, real WS1 API, loopback/private-LAN bind only |
+| `deploy.mjs` | WS6 reversible deployment: versioned releases, SHA-256 manifests, verified backups, health-checked update/rollback; dry run by default |
 
 ## Run it
 
@@ -39,6 +41,47 @@ Open <http://127.0.0.1:8788>. The preview binds loopback only. It serves an
 explicit file allowlist and delegates `/api/*` and `/healthz` to the real WS1 app
 (`server/app.js`), so the session, CSRF, LAN guard, and allowlist behaviour are
 the production ones.
+
+## WS6 — integrated LAN service and reversible deployment
+
+`hub-service.mjs` is the deployed entry point. It mounts the same exact static
+allowlist as the preview and delegates `/api/*` and `/healthz` to the real WS1
+pipeline. It adds no preview provider, no generic operation and no shell path.
+
+```sh
+# Loopback (default).
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node web/hub-service.mjs
+
+# Private LAN opt-in: use a private literal, never 0.0.0.0 or ::.
+HUB_HOST=192.168.8.1 HUB_ALLOW_LAN_BIND=true \
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node web/hub-service.mjs
+```
+
+Bind rules: loopback is always allowed; a private LAN literal requires
+`HUB_ALLOW_LAN_BIND=true`; `0.0.0.0`, `::`, hostnames and public addresses are
+refused before `listen()`. The adapter is mock-only, so this process cannot
+write router state.
+
+`deploy.mjs` stages the reference bundle as versioned releases:
+
+```sh
+node web/deploy.mjs install --root /srv/family-hub          # dry run
+node web/deploy.mjs install --root /srv/family-hub --apply
+node web/deploy.mjs update --root /srv/family-hub --apply \
+  --health-url http://127.0.0.1:8787/healthz
+node web/deploy.mjs rollback --root /srv/family-hub --apply
+node web/deploy.mjs uninstall --root /srv/family-hub --apply
+node web/deploy.mjs status --root /srv/family-hub
+```
+
+Every write is opt-in (`--apply`). Each release has a `manifest.json`; each
+backup has a verified `backup.json` with its previous release and file hashes. A
+failing health check restores the previous release automatically. `uninstall`
+removes only managed files and keeps `config/hub.env` and backups. The tool
+writes `firewall/lan-scope.txt` for the owner and never applies firewall rules.
+See [../docs/WS6-RELEASE.md](../docs/WS6-RELEASE.md).
 
 To exercise the reveal flow before the firmware stream wires a real credential
 read, run the demo contract fixture:
@@ -107,7 +150,7 @@ dashboard. It has no sign-in form, credential reveal, Wi-Fi QR payload, admin
 action or mutation. The full contract and hardware acceptance are in
 [../docs/WS5-FAMILY-PORTAL.md](../docs/WS5-FAMILY-PORTAL.md).
 
-### Integration contract (owned by the wiring stream)
+### Integration contract (fixed ids; wired only by a verified adapter)
 
 ```
 POST /api/operations/media.status      (session + x-csrf-token required)
@@ -176,7 +219,7 @@ The browser never reads router state directly. Every reading is an allowlisted
 read operation through `api.runOperation`, so it carries the session cookie and
 `x-csrf-token` and is gated by the fresh capability probe.
 
-### Integration contract (owned by the wiring stream)
+### Integration contract (fixed ids; wired only by a verified adapter)
 
 ```
 POST /api/operations/network.status      (session + x-csrf-token required)
@@ -254,7 +297,7 @@ Remote access is **off by default**. The dashboard only displays firmware state
 and only changes it after an explicit click. Nothing is enabled on load; the
 page never supplies configuration, keys, tokens or endpoints.
 
-### Integration contract (owned by the wiring stream)
+### Integration contract (fixed ids; wired only by a verified adapter)
 
 ```
 POST /api/operations/wireguard.status        (session + x-csrf-token required)
@@ -415,15 +458,18 @@ after every toggle.
    portal never starts, stops or restarts SMB, DLNA, USB or the Little Sprouts
    game server.
 
-## Integration contract (owned by the wiring stream)
+## Integration contract (fixed ids; wired only by a verified adapter)
 
 The current WS1 service exposes `system.status`, `wifi.status`, and
 `wifi.restart`. It does **not** expose a Wi-Fi credential read, so reveal shows
 "not available on this firmware" and the operator can enter the passphrase
-locally to build the QR.
+locally to build the QR. WS6 mounts the dashboard and family portal behind the
+integrated LAN service, but it deliberately does not invent firmware interfaces:
+the real pipeline answers `404 operation_not_found` for every documented id that
+is not in `server/operations.js`.
 
-To make the reveal live, the wiring stream must add one read-only allowlisted
-operation. The client already expects exactly this shape:
+To make the reveal live, a verified firmware adapter must add one read-only
+allowlisted operation. The client already expects exactly this shape:
 
 ```
 POST /api/operations/wifi.credentials      (session + x-csrf-token required)
@@ -447,8 +493,10 @@ Static serving: mount `index.html`, `styles.css`, `app.js`, `api.js`,
 `dashboard.js`, `network.js`, `network-view.js`, `services.js`,
 `services-view.js`, `wifi-qr.js`, and the `family/` page with `family.css`,
 `family.js`, `portal.js` and `portal-view.js` on the same origin as `/api/*`. Do
-not serve `serve.mjs` or anything outside that list. Keep the `no-store` and CSP
-headers from `web/serve.mjs`.
+not serve `serve.mjs`, `hub-service.mjs`, `deploy.mjs` or anything outside that
+list. Keep the `no-store` and CSP headers from `web/serve.mjs`.
+[`hub-service.mjs`](hub-service.mjs) implements exactly this allowlist; the WS6
+release demo exercises it end to end.
 
 ## Tests
 
@@ -457,6 +505,8 @@ node --test tests/ws2-mobile/*.test.js
 node --test tests/ws3-network/*.test.js
 node --test tests/ws4-wireguard/*.test.js
 node --test tests/ws5-family/*.test.js
+node --test tests/ws6-release/*.test.js
+node tests/ws6-release/demo.mjs --check
 npm test
 npm run build
 ```
@@ -488,7 +538,15 @@ Coverage:
   real-HTTP refusals (no session, stale cookie, missing/wrong CSRF, wrong
   method, malformed/oversized body), static allowlist/CSP, and secret-free
   text-only rendering;
-- static checks: no storage, logging, eval, remote origins, or inline scripts.
+- static checks: no storage, logging, eval, remote origins, or inline scripts;
+- WS6 integration: loopback/private-LAN bind validation, WAN/public bind refusal,
+  real-HTTP authenticated success, unauth/CSRF/unknown-operation/capability
+  refusals that assert the adapter was never called, static allowlist and
+  traversal refusals, and no credential/body/peer logging;
+- WS6 deployment: dry-run default, verified release manifests, versioned
+  install/update, verified backups, automatic rollback on a failed health check,
+  explicit rollback, owner-preserving uninstall, and a LAN-only firewall scope
+  that refuses WAN sources and public binds.
 
 QR output was also cross-checked against `qrcode@1.5.3`: forced masks 0-7
 produced identical matrices across versions 1-10 in the generated corpus, and
@@ -496,6 +554,9 @@ produced identical matrices across versions 1-10 in the generated corpus, and
 Unicode payloads. Those tools are development-only and are not shipped.
 
 ## Hardware acceptance (owner-gated)
+
+The full WS6 release checklist is in
+[../docs/WS6-RELEASE.md](../docs/WS6-RELEASE.md#manual-hardware-acceptance-owner-gated).
 
 - Verify the stock firmware's Wi-Fi credential read on the real GL-MT3600BE
   before promoting an adapter (see `docs/FIRMWARE-PROBES.md`).
@@ -505,3 +566,6 @@ Unicode payloads. Those tools are development-only and are not shipped.
 - For the family portal, capture the Storage and Cinema SMB/DLNA probes, then
   verify `/family/` with WAN removed: Cinema and Little Sprouts play, no service
   restart or configuration write, and no router secrets on the page.
+- For WS6, verify install/update/rollback/uninstall with backups on an approved
+  window, confirm the LAN-only firewall scope denies WAN, and confirm the OEM
+  configuration is unchanged.

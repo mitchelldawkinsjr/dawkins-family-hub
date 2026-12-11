@@ -5,16 +5,25 @@ per-stream browser files and tests, and the shared index, router, app-config and
 migration surfaces that the M1 streams add or reuse.
 
 M1 is browser work on top of the WS1 service. The M1 cards call the fixed
-operation ids documented in [../web/README.md](../web/README.md); those server
-operations are still owned by the WS6 wiring stream. Until WS6 lands, the
-preview providers in [../web/serve.mjs](../web/serve.mjs) are test-only and the
-real app fails closed with `404 operation_not_found`.
+operation ids documented in [../web/README.md](../web/README.md). WS6 mounts the
+bundle behind the integrated LAN service
+([../web/hub-service.mjs](../web/hub-service.mjs)) and ships reversible
+deployment, but `server/operations.js` still exposes only the WS1 ids. Until a
+verified firmware adapter adds the M1/M2 operation ids, the real pipeline fails
+closed with `404 operation_not_found` and the cards stay in their "not available
+on this firmware" state.
 
 M2 adds the WS5 family portal: a separate read-only page at `/family/` with
 Cinema instructions for Kodi, Infuse, Roku and VLC, USB storage status and
 Little Sprouts same-Wi-Fi room instructions. Its single read operation,
-`media.status`, is also owned by WS6; the page keeps its instructions usable
-and fails closed until then. See [WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md).
+`media.status`, is also not wired in `server/operations.js`; the page keeps its
+instructions usable and fails closed until then. See
+[WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md).
+
+M3 adds the WS6 release surface: the integrated LAN service, reversible
+install/update/rollback/uninstall with verified backups, the LAN-only firewall
+scope and the owner-gated hardware acceptance procedure. See
+[WS6-RELEASE.md](WS6-RELEASE.md).
 
 ## Product and safety documents
 
@@ -25,6 +34,7 @@ and fails closed until then. See [WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md).
 | Firmware probes and the owner-gated hardware promotion gate | [FIRMWARE-PROBES.md](FIRMWARE-PROBES.md) |
 | WS1 API, configuration and demo | [WS1-SERVICE.md](WS1-SERVICE.md) |
 | WS5 family portal (Cinema, USB storage, Little Sprouts) | [WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md) |
+| WS6 integration, reversible deployment and hardware acceptance | [WS6-RELEASE.md](WS6-RELEASE.md) |
 | SEOS activation and runner notes | [SEOS-SETUP.md](SEOS-SETUP.md) |
 | Travel companion architecture (V2 WS1, separate service) | [travel/architecture.md](travel/architecture.md) |
 | Travel companion threat model | [travel/threat-model.md](travel/threat-model.md) |
@@ -35,7 +45,7 @@ and fails closed until then. See [WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md).
 | Index | Purpose |
 | --- | --- |
 | [../README.md](../README.md) | Top-level status, quick start and scope rules |
-| [../web/README.md](../web/README.md) | Browser bundle index; WS2/WS3/WS4 integration contracts |
+| [../web/README.md](../web/README.md) | Browser bundle index; WS2–WS6 integration contracts |
 | [../AGENTS.md](../AGENTS.md) | Repository rules read by agents |
 | [../.github/AGENT.md](../.github/AGENT.md) | Canonical agent guide composed into implementation context |
 | [../.github/agent-rules/architecture-rules.md](../.github/agent-rules/architecture-rules.md) | Layering and scope rules |
@@ -56,6 +66,12 @@ and fails closed until then. See [WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md).
 | --- | --- | --- | --- |
 | WS5 | Cinema SMB/DLNA instructions (Kodi, Infuse, Roku, VLC), USB storage status and Little Sprouts offline room instructions in a separate read-only family page | [family/index.html](../web/family/index.html), [family/portal.js](../web/family/portal.js), [family/portal-view.js](../web/family/portal-view.js), [family/family.js](../web/family/family.js) | [tests/ws5-family](../tests/ws5-family) |
 
+## M3 release streams
+
+| Stream | Scope | Service / deploy modules | Test suite |
+| --- | --- | --- | --- |
+| WS6 | Integrated LAN service, install/update/rollback/uninstall with backups, LAN-only firewall scope, owner-gated hardware acceptance | [hub-service.mjs](../web/hub-service.mjs), [deploy.mjs](../web/deploy.mjs), [WS6-RELEASE.md](WS6-RELEASE.md) | [tests/ws6-release](../tests/ws6-release) |
+
 ## Per-stream wiring footprint
 
 | Stream | Index | Router | App config | Migration |
@@ -64,6 +80,7 @@ and fails closed until then. See [WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md).
 | WS3 | [web/README.md](../web/README.md) extended; [README.md](../README.md) reused/updated here | [web/serve.mjs](../web/serve.mjs) extended; [server/app.js](../server/app.js) reused | Same three files, reused unchanged | Not applicable |
 | WS4 | [web/README.md](../web/README.md) extended; [README.md](../README.md) reused/updated here | [web/serve.mjs](../web/serve.mjs) extended; [server/app.js](../server/app.js) reused | Same three files, reused unchanged | Not applicable |
 | WS5 | [docs/WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md) added; [web/README.md](../web/README.md) and [README.md](../README.md) updated here | [web/serve.mjs](../web/serve.mjs) extended with the `/family/` allowlist and `mediaProvider`; [server/app.js](../server/app.js) reused, unchanged | [package.json](../package.json), [ci.yml](../.github/workflows/ci.yml), [server/config.js](../server/config.js) reused unchanged | Not applicable |
+| WS6 | [docs/WS6-RELEASE.md](WS6-RELEASE.md) added; [README.md](../README.md) and [web/README.md](../web/README.md) updated here | [web/hub-service.mjs](../web/hub-service.mjs) and [web/deploy.mjs](../web/deploy.mjs) added; [web/serve.mjs](../web/serve.mjs) exports its allowlist; [server/app.js](../server/app.js) reused, unchanged | [ci.yml](../.github/workflows/ci.yml) adds the release demo; [package.json](../package.json) and [server/config.js](../server/config.js) reused unchanged | Not applicable |
 
 ### WS2 — mobile dashboard and Wi-Fi QR
 
@@ -160,54 +177,85 @@ Reused without edits: [../web/api.js](../web/api.js),
 [../server/app.js](../server/app.js), [../server/operations.js](../server/operations.js)
 and the mock adapter. WS5 adds no mutation operation and no game/server change.
 
+### WS6 — integration and reversible deployment
+
+Added by WS6:
+
+- [WS6-RELEASE.md](WS6-RELEASE.md) — integration contract, deployment layout, backup/rollback semantics, LAN-only firewall scope and the owner-gated hardware acceptance checklist
+- [../web/hub-service.mjs](../web/hub-service.mjs) — integrated LAN service: static allowlist plus the real WS1 pipeline, LAN-only bind validation
+- [../web/deploy.mjs](../web/deploy.mjs) — dry-run-first `install`/`update`/`rollback`/`uninstall`/`status` with SHA-256 manifests and verified backups
+- [../tests/ws6-release/hub-service.test.js](../tests/ws6-release/hub-service.test.js)
+- [../tests/ws6-release/deploy.test.js](../tests/ws6-release/deploy.test.js)
+- [../tests/ws6-release/release-docs.test.js](../tests/ws6-release/release-docs.test.js)
+- [../tests/ws6-release/demo.mjs](../tests/ws6-release/demo.mjs)
+
+Extended by WS6: [../web/serve.mjs](../web/serve.mjs) exports its allowlist and
+static handler so the deployed service cannot drift from the preview map;
+[../.github/workflows/ci.yml](../.github/workflows/ci.yml) runs the release demo.
+
+Reused without edits: [../server/app.js](../server/app.js),
+[../server/operations.js](../server/operations.js),
+[../server/config.js](../server/config.js) and the mock adapter. WS6 does not add
+a firmware operation, a live adapter or an applied firewall rule. The documented
+M1/M2 operation ids still fail closed until a verified adapter wires them.
+
 ## Shared wiring surfaces
 
 | Surface | Path | State | Note |
 | --- | --- | --- | --- |
-| Index | [../README.md](../README.md) | Reused, updated | Points at this index and the M1 suites |
+| Index | [../README.md](../README.md) | Reused, updated | Points at this index and the M1–M3 suites |
 | Index | [../web/README.md](../web/README.md) | Reused, updated by each stream | Integration contracts and security invariants |
-| Index | [this file](README.md) | Added | One place for M1 docs, routes, config and tests |
+| Index | [this file](README.md) | Added | One place for M1–M3 docs, routes, config and tests |
 | Router (preview) | [../web/serve.mjs](../web/serve.mjs) | Reused, extended | Loopback-only static allowlist and guarded provider stand-ins; not the production router |
+| Router (LAN service) | [../web/hub-service.mjs](../web/hub-service.mjs) | Added | Loopback/private-LAN bind, exact allowlist, real API pipeline; mock adapter only |
+| Deploy | [../web/deploy.mjs](../web/deploy.mjs) | Added | Versioned releases, verified backups, health-checked update and rollback; dry run by default |
 | Router (API) | [../server/app.js](../server/app.js) | Reused, unchanged | LAN guard, session, CSRF, allowlist and capability gates |
-| Router (allowlist) | [../server/operations.js](../server/operations.js) | Reused, unchanged | Fixed operation ids; M1/M2 ids land with WS6 |
+| Router (allowlist) | [../server/operations.js](../server/operations.js) | Reused, unchanged | Fixed operation ids; M1/M2 ids remain fail-closed until a verified adapter adds them |
 | App config | [../package.json](../package.json) | Reused, unchanged | `test` is `node --test`; `build` is the context check |
-| App config | [../.github/workflows/ci.yml](../.github/workflows/ci.yml) | Reused, unchanged | `npm ci`, `npm test`, `npm run build` |
+| App config | [../.github/workflows/ci.yml](../.github/workflows/ci.yml) | Reused, extended | `npm ci`, `npm test`, `npm run build`, then the WS6 release demo |
 | App config | [../.github/seos.yml](../.github/seos.yml) | Reused, unchanged | Same test and build commands for SEOS |
 | App config | [../server/config.js](../server/config.js) | Reused, unchanged | Bind and session defaults keep their values |
-| Migration | — | Not applicable | M1 has no database, schema or migration runner |
+| Migration | — | Not applicable | M1–M3 have no database, schema or migration runner |
 
 The bind and configuration values stay as documented in
 [WS1-SERVICE.md](WS1-SERVICE.md): loopback `HUB_HOST=127.0.0.1`,
-`HUB_PORT=8787`, `HUB_ADAPTER=mock`, and `HUB_ALLOW_LAN_BIND` unset. No M1/M2
-stream adds a WAN listener, a live credential source, or a live firmware write.
+`HUB_PORT=8787`, `HUB_ADAPTER=mock`, and `HUB_ALLOW_LAN_BIND` unset. The WS6 LAN
+service refuses `0.0.0.0`, `::`, hostnames and public addresses. No stream adds a
+WAN listener, a live credential source, or a live firmware write.
 
 ## Surfaces that do not apply
 
-- **Database/schema migration:** M1 stores nothing server-side. The travel store
-  schema belongs to V2 WS1 and is unrelated to these streams.
-- **New API routes:** the M1/M2 operation ids are a contract. WS6 adds them to
-  the allowlist and capability probe; the preview stand-ins are test-only. WS5
-  adds exactly one read-only id, `media.status`, and no mutation.
+- **Database/schema migration:** M1–M3 store nothing server-side. The travel
+  store schema belongs to V2 WS1 and is unrelated to these streams.
+- **New API routes:** the M1/M2 operation ids are a contract. `server/operations.js`
+  still exposes only the WS1 ids, so the M1/M2 ids fail closed with
+  `404 operation_not_found`; the preview stand-ins are test-only. WS5 adds exactly
+  one read-only id, `media.status`, and no mutation.
 - **New configuration or bindings:** none. The CI and SEOS entry points keep
   `npm test` and `npm run build`.
-- **Firmware writes, install/update/uninstall, firewall changes:** owned by WS6
-  and the owner-gated hardware acceptance procedure, not M1/M2. WS5 never
-  restarts SMB, DLNA, USB or the Little Sprouts game server.
+- **Firmware writes and applied firewall changes:** the WS6 deploy tool writes a
+  declarative LAN-only scope and never applies it; no agent installs on a live
+  router. Actual install/update/uninstall, firewall changes and firmware writes
+  remain owner-gated hardware acceptance. WS5 never restarts SMB, DLNA, USB or
+  the Little Sprouts game server.
 - **Travel PWA assets:** separate V2 surfaces; linked above only for context.
 
 ## Verification
 
 `npm test` runs `node --test`, which discovers every `*.test.js` and
-`*.test.mjs` under `tests/`, including the four browser suites. The shared index
-is guarded by [../tests/m1-index.test.js](../tests/m1-index.test.js), which
-checks that these links resolve, every M1 suite is discoverable through the
-existing entry point, and CI still runs the test and build commands.
+`*.test.mjs` under `tests/`, including the four browser suites and the WS6
+release suite. The shared index is guarded by
+[../tests/m1-index.test.js](../tests/m1-index.test.js), which checks that these
+links resolve, every M1 suite is discoverable through the existing entry point,
+and CI still runs the test and build commands.
 
 ```sh
 node --test tests/ws2-mobile/*.test.js
 node --test tests/ws3-network/*.test.js
 node --test tests/ws4-wireguard/*.test.js
 node --test tests/ws5-family/*.test.js
+node --test tests/ws6-release/*.test.js
+node tests/ws6-release/demo.mjs --check
 npm test
 npm run build
 ```
