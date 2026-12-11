@@ -4,7 +4,7 @@ Offline-first Beryl 7 (GL-MT3600BE) router dashboard and family entertainment
 portal. See the project epic for implementation scope. No router deployment or
 credentials are included.
 
-## Current status — WS1 foundation
+## Current status — WS1 foundation through the M3 release
 
 WS1 delivers the firmware discovery plan, threat model, mocked adapter
 contract, and an isolated HTTP service skeleton with:
@@ -37,10 +37,11 @@ defaults, allowlist, credentials, or the existing test/build entry points:
   detection.
 
 Each stream adds its suite under `tests/` and runs through the existing
-`npm test` command. The allowlisted server operations for these cards are the
-WS6 wiring stream; until then the preview providers are test-only and the real
-service fails closed. The file, route, configuration and migration map is in
-[docs/README.md](docs/README.md).
+`npm test` command. WS6 mounts these cards behind the integrated LAN service and
+ships reversible deployment. The M1/M2 firmware operations are not in the
+allowlist yet: until a verified adapter adds them, the real service fails closed
+and the cards show "not available on this firmware". The file, route,
+configuration and migration map is in [docs/README.md](docs/README.md).
 
 ## M2 — family portal
 
@@ -57,6 +58,43 @@ payload or mutation. Static instructions work without a session; live storage
 and network badges require the existing server-confirmed session and use only
 the read-only `media.status` and `network.status` operations. No game/server
 changes. See [docs/WS5-FAMILY-PORTAL.md](docs/WS5-FAMILY-PORTAL.md).
+
+## M3 — release
+
+WS6 integrates the bundle behind a LAN-only service and makes deployment
+reversible:
+
+- [web/hub-service.mjs](web/hub-service.mjs) serves the exact static allowlist
+  and the real WS1 API on one origin. Loopback is the default; a private LAN
+  literal needs `HUB_ALLOW_LAN_BIND=true`; `0.0.0.0`, `::`, hostnames and public
+  addresses are refused.
+- [web/deploy.mjs](web/deploy.mjs) provides dry-run-first
+  `install`/`update`/`rollback`/`uninstall`/`status` with SHA-256 release
+  manifests, verified backups, atomic `current` switches and automatic rollback
+  when a health check fails.
+- The deploy tool writes a declarative LAN-only firewall scope but never applies
+  it. Router install, firewall changes and firmware writes remain owner-gated
+  hardware acceptance.
+- Operations beyond `system.status`, `wifi.status` and `wifi.restart` still fail
+  closed (`404 operation_not_found` / `409 capability_unsupported`) until a
+  verified firmware adapter adds them. No preview provider is mounted.
+
+See [docs/WS6-RELEASE.md](docs/WS6-RELEASE.md) for the deployment layout, backup
+semantics, LAN scope and the hardware acceptance checklist.
+
+```sh
+# Start the integrated LAN service on loopback.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node web/hub-service.mjs
+# open http://127.0.0.1:8787/
+
+# Prove the integration and reversible deployment end to end.
+node tests/ws6-release/demo.mjs --check
+
+# Plan a deployment; add --apply to write.
+node web/deploy.mjs install --root /srv/family-hub
+node web/deploy.mjs status --root /srv/family-hub
+```
 
 ```sh
 # Preview the dashboard and the family portal on loopback.

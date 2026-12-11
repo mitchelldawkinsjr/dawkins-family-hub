@@ -45,7 +45,7 @@ import { isLanAddress } from "../server/net.js";
 const HERE = new URL("./", import.meta.url);
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
 
-const CONTENT_SECURITY_POLICY = [
+export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
@@ -56,7 +56,7 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-const STATIC_FILES = new Map(
+export const STATIC_FILES = new Map(
   [
     ["/", "index.html", "text/html; charset=utf-8"],
     ["/index.html", "index.html", "text/html; charset=utf-8"],
@@ -84,7 +84,7 @@ const STATIC_FILES = new Map(
   ].map(([route, file, type]) => [route, { file, type }]),
 );
 
-function applyStaticHeaders(res) {
+export function applyStaticHeaders(res) {
   setSecurityHeaders(res);
   res.setHeader("content-security-policy", CONTENT_SECURITY_POLICY);
   res.setHeader("cross-origin-opener-policy", "same-origin");
@@ -92,7 +92,7 @@ function applyStaticHeaders(res) {
   res.setHeader("permissions-policy", "camera=(), microphone=(), geolocation=()");
 }
 
-async function serveStatic(req, res, path) {
+export async function serveStatic(req, res, path) {
   const asset = STATIC_FILES.get(path);
   if (!asset) {
     res.writeHead(404, {
