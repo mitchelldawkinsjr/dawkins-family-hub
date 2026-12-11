@@ -1,8 +1,27 @@
 # Dawkins Family Hub
 
-Offline-first Beryl 7 router dashboard and family entertainment portal. See the
-project epic for implementation scope. No router deployment or credentials are
-included.
+Offline-first Beryl 7 (GL-MT3600BE) router dashboard and family entertainment
+portal. See the project epic for implementation scope. No router deployment or
+credentials are included.
+
+## Current status — WS1 foundation
+
+WS1 delivers the firmware discovery plan, threat model, mocked adapter
+contract, and an isolated HTTP service skeleton with:
+
+- LAN-only request guard (loopback/private addresses only, no WAN listener);
+- authenticated sessions with `HttpOnly`, `SameSite=Strict` cookies;
+- per-session CSRF protection on logout and every operation;
+- a fixed allowlist of operations — no arbitrary shell execution;
+- fresh capability probes with fail-closed behavior for unsupported firmware;
+- an in-memory mock adapter only. No live router writes.
+
+See:
+
+- [docs/SPEC.md](docs/SPEC.md) — product specification
+- [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) — assets, trust boundaries, threats
+- [docs/FIRMWARE-PROBES.md](docs/FIRMWARE-PROBES.md) — read-only hardware probes
+- [docs/WS1-SERVICE.md](docs/WS1-SERVICE.md) — API, configuration, and demo
 
 ## Travel companion (V2 WS1)
 
@@ -12,16 +31,35 @@ credentials or shell access. An offline cold start requires a trusted HTTPS
 origin; plain LAN HTTP and untrusted self-signed certificates are refused rather
 than presented as offline-capable.
 
+## Quick start
+
 ```sh
 npm ci
 npm test
 npm run build
+```
+
+Travel companion (loopback reference service + PWA):
+
+```sh
 npm run travel:demo          # loopback reference service + PWA
 npm run travel:preflight -- --url http://127.0.0.1:8788
 ```
 
 The demo prints ephemeral passcodes and a one-time bootstrap enrollment code
 for that process. Nothing secret is committed or persisted.
+
+Router dashboard reference service:
+
+```sh
+HUB_ADMIN_USER=admin \
+HUB_ADMIN_PASSWORD='choose-a-local-password' \
+npm start
+```
+
+The service binds `127.0.0.1:8787` by default. Credentials are supplied only at
+runtime and are never committed. The reference service runs on a development
+machine, not on the router.
 
 Architecture, threat model and the owner-gated hardware acceptance procedure:
 
@@ -37,3 +75,14 @@ Architecture, threat model and the owner-gated hardware acceptance procedure:
 The router OEM administration UI and network configuration remain untouched.
 No live router deployment is performed by agents; hardware acceptance is an
 owner gate. See [`AGENTS.md`](AGENTS.md) and [`docs/SPEC.md`](docs/SPEC.md).
+
+## Scope rules
+
+- Preserve OEM administration and network configuration.
+- Never expose admin actions, credentials, or QR secrets to unauthenticated
+  users or WAN.
+- Verify exact firmware interfaces before writes; unsupported features fail
+  closed.
+- No live router deployment by agents; hardware acceptance is owner-gated.
+- Local cinema SMB/DLNA and Little Sprouts same-Wi-Fi play must remain available
+  without WAN.

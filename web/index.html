@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Dawkins Family Hub</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">DH</span>
+        <div>
+          <p class="brand-name">Dawkins Family Hub</p>
+          <p class="brand-sub">Beryl 7 · family LAN</p>
+        </div>
+      </div>
+      <div class="session-box" id="session-box" hidden>
+        <span class="session-user" id="session-user"></span>
+        <button type="button" class="button button-quiet" id="sign-out">
+          Sign out
+        </button>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <section
+        class="card login-card"
+        id="login-view"
+        aria-labelledby="login-heading"
+      >
+        <h1 id="login-heading">Sign in</h1>
+        <p class="lede">
+          Administrator access only. This page works on the family Wi-Fi and
+          never over the internet.
+        </p>
+        <form id="login-form" class="stack" novalidate>
+          <label class="field">
+            <span>Username</span>
+            <input
+              id="login-username"
+              name="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <button type="submit" class="button button-primary" id="login-submit">
+            Sign in
+          </button>
+        </form>
+        <p class="message" id="login-message" role="alert" hidden></p>
+      </section>
+
+      <div id="dashboard-view" hidden>
+        <h1 class="page-title" id="dashboard-heading" tabindex="-1">
+          Family network
+        </h1>
+
+        <section class="card" aria-labelledby="router-heading">
+          <header class="card-head">
+            <h2 id="router-heading">Router</h2>
+            <span class="badge" id="router-badge" hidden>Mock adapter</span>
+          </header>
+          <dl class="facts">
+            <div>
+              <dt>Model</dt>
+              <dd id="router-model">—</dd>
+            </div>
+            <div>
+              <dt>Firmware</dt>
+              <dd id="router-version">—</dd>
+            </div>
+            <div>
+              <dt>Hostname</dt>
+              <dd id="router-hostname">—</dd>
+            </div>
+            <div>
+              <dt>Uptime</dt>
+              <dd id="router-uptime">—</dd>
+            </div>
+          </dl>
+          <p class="hint" id="router-hint" hidden>
+            Reference service with an in-memory adapter. No live router writes.
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="wifi-heading">
+          <header class="card-head">
+            <h2 id="wifi-heading">Wi-Fi</h2>
+            <span class="badge badge-good" id="wifi-state">—</span>
+          </header>
+          <p class="ssid" id="wifi-ssid">—</p>
+          <p class="hint" id="wifi-clients"></p>
+        </section>
+
+        <section class="card share-card" aria-labelledby="share-heading">
+          <header class="card-head">
+            <h2 id="share-heading">Share the Wi-Fi</h2>
+          </header>
+          <p class="lede">
+            Join a phone, tablet, or TV by scanning the QR code. The QR is built
+            on this device; nothing is uploaded.
+          </p>
+
+          <div class="inline-fields">
+            <label class="field">
+              <span>Security</span>
+              <select id="wifi-security">
+                <option value="WPA">WPA2 / WPA3</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">Open network</option>
+              </select>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="wifi-hidden" />
+              <span>Hidden network</span>
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="button button-primary" id="reveal">
+              Reveal password
+            </button>
+            <button type="button" class="button" id="hide-secret" hidden>
+              Hide
+            </button>
+          </div>
+
+          <p class="message" id="share-message" role="status" hidden></p>
+
+          <div class="secret" id="secret-panel" tabindex="-1" hidden>
+            <p class="qr-caption">Scan to join the family Wi-Fi</p>
+            <p class="secret-ssid">
+              <span>Network</span> <strong id="secret-ssid"></strong>
+            </p>
+            <p class="secret-label">Wi-Fi password</p>
+            <code class="secret-value" id="secret-value"></code>
+            <div class="qr" id="qr-output"></div>
+            <p class="hint" id="secret-hint">
+              Visible only in this signed-in session. Hidden automatically after
+              60 seconds.
+            </p>
+            <button type="button" class="button button-quiet" id="print-qr">
+              Print QR
+            </button>
+          </div>
+
+          <details class="manual" id="manual-details">
+            <summary>Enter the Wi-Fi password instead</summary>
+            <p class="hint">
+              Use this when the firmware does not expose the stored password.
+              It stays in this page's memory only.
+            </p>
+            <form id="manual-form" class="stack">
+              <label class="field">
+                <span>Wi-Fi password</span>
+                <input
+                  id="manual-password"
+                  type="password"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  maxlength="64"
+                />
+              </label>
+              <button type="submit" class="button" id="manual-submit">
+                Use for QR
+              </button>
+            </form>
+          </details>
+        </section>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p>Admin actions stay on the family LAN. No WAN listener, no cloud.</p>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
