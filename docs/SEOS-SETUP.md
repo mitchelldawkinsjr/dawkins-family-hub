@@ -1,5 +1,5 @@
 # SEOS V1 activation
-Canonical v1 template copied; GitHub-hosted runners. Epic #1, workstreams #2–#7. Add Cursor cloud agent access to this repository and configure secrets with authenticated gh CLI (never commit keys).
+Canonical v1 template copied; Self-hosted VPS runner `vps-dawkins-family-hub` (labels `self-hosted, dawkins-family-hub`, /opt/actions-runner-dawkins-family-hub). Epic #1, workstreams #2–#7. Add Cursor cloud agent access to this repository and configure secrets with authenticated gh CLI (never commit keys).
 ```sh
 R=mitchelldawkinsjr/dawkins-family-hub
 gh secret set CURSOR_API_KEY -R "$R"
