@@ -14,7 +14,7 @@ concurrency:
 jobs:
   auto-needs-spec:
     if: vars.AGENT_AUTO_SPEC_ENABLED != 'false'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     permissions:
       issues: write
       contents: read
@@ -59,7 +59,7 @@ jobs:
   generate-spec:
     needs: auto-needs-spec
     if: needs.auto-needs-spec.outputs.run_pipeline == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     permissions:
       issues: write
       contents: read
@@ -98,7 +98,7 @@ jobs:
   dispatch-implement:
     needs: generate-spec
     if: needs.generate-spec.outputs.dispatch_implement == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     permissions:
       issues: write
       contents: read

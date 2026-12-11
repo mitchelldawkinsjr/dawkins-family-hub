@@ -15,7 +15,7 @@ permissions:
 jobs:
   progress:
     if: vars.SEOS_EPIC_HUB != '' && vars.SEOS_EPIC_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     steps:
       - uses: actions/checkout@v4
         with:
