@@ -1,0 +1,14 @@
+{
+  "name": "dawkins-family-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "agent:compose": "node scripts/compose-context.mjs",
+    "agent:compose:check": "node scripts/compose-context.mjs --check",
+    "test": "node --test",
+    "build": "node scripts/compose-context.mjs --check"
+  },
+  "dependencies": {
+    "@cursor/sdk": "^1.0.18"
+  }
+}

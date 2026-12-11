@@ -1,0 +1,3 @@
+# Dawkins Family Hub
+
+Build an offline-first mobile router dashboard for GL.iNet Beryl 7 (GL-MT3600BE). Vanilla HTML/CSS/JS, lightweight firmware-compatible backend; no Node or Docker on router. Preserve OEM administration and network configuration. Never expose admin actions, credentials, or QR secrets to unauthenticated users or WAN. Use authenticated, CSRF-protected allowlisted operations, no arbitrary shell execution. Verify exact firmware interfaces before writes; unsupported features fail closed. No live router deployment by agents. Local cinema SMB/DLNA and Little Sprouts same-Wi-Fi play must remain available without WAN. Test with mocks and document hardware acceptance separately. See docs/SPEC.md. Run npm test and npm run build. Never commit credentials.
