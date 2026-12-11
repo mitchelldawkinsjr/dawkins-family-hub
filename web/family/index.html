@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Family portal — Cinema and Little Sprouts</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/family/family.css" />
+  </head>
+  <body class="portal-body">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">DH</span>
+        <div>
+          <p class="brand-name">Family portal</p>
+          <p class="brand-sub">Cinema · Little Sprouts · family Wi-Fi</p>
+        </div>
+      </div>
+      <div class="session-box">
+        <a class="button button-quiet" href="/">Hub sign-in</a>
+      </div>
+    </header>
+
+    <main id="main" class="page portal-page">
+      <section class="portal-hero" aria-labelledby="portal-heading">
+        <p class="portal-eyebrow">Same Wi-Fi, no internet required</p>
+        <h1 id="portal-heading" tabindex="-1">Cinema and Little Sprouts</h1>
+        <p class="lede">
+          Instructions for the family. Everything here stays on the family
+          Wi-Fi and keeps working without internet. Administrator controls,
+          Wi-Fi passwords and QR payloads stay on the hub.
+        </p>
+        <div class="status-row" aria-label="Family network status">
+          <span class="status-pill">
+            LAN <span class="badge badge-muted" id="portal-lan">—</span>
+          </span>
+          <span class="status-pill">
+            WAN <span class="badge badge-muted" id="portal-wan">—</span>
+          </span>
+          <span class="status-pill">
+            Internet <span class="badge badge-muted" id="portal-internet">—</span>
+          </span>
+        </div>
+        <p class="hint" id="portal-auth">Checking the hub session…</p>
+        <p class="message" id="portal-message" role="status" hidden></p>
+        <p class="hint" id="portal-updated"></p>
+        <div class="actions">
+          <button type="button" class="button button-quiet" id="portal-refresh">
+            Check again
+          </button>
+        </div>
+      </section>
+
+      <section class="card join-card" aria-labelledby="join-heading">
+        <header class="card-head">
+          <h2 id="join-heading">Join the family Wi-Fi</h2>
+          <span class="badge badge-muted">Start here</span>
+        </header>
+        <p class="hint">
+          <strong>Printed QR recommended.</strong> Print the Wi-Fi QR from the
+          hub dashboard and keep it with the TV or tablet. A printed code is the
+          most reliable way to add a new device; this page never shows the
+          Wi-Fi password or a QR payload.
+        </p>
+        <ol class="step-list" id="portal-join-steps"></ol>
+      </section>
+
+      <section class="card cinema-card" aria-labelledby="cinema-heading">
+        <header class="card-head">
+          <h2 id="cinema-heading">Cinema</h2>
+          <span class="badge badge-muted" id="portal-usb-state">—</span>
+        </header>
+        <p class="hint" id="portal-usb-summary">
+          Checking USB storage on the hub…
+        </p>
+        <ul class="portal-list" id="portal-usb-list"></ul>
+
+        <dl class="facts portal-server-facts">
+          <div>
+            <dt>SMB share</dt>
+            <dd>
+              <span class="badge badge-muted" id="portal-smb-state">—</span>
+              <code class="portal-code" id="portal-smb-url">—</code>
+            </dd>
+          </div>
+          <div>
+            <dt>DLNA server</dt>
+            <dd>
+              <span class="badge badge-muted" id="portal-dlna-state">—</span>
+              <span id="portal-dlna-name">—</span>
+            </dd>
+          </div>
+        </dl>
+
+        <h3 class="subhead">App instructions</h3>
+        <p class="hint">
+          The Cinema library is read-only from these apps. Adding or removing
+          films stays an owner task on the hub.
+        </p>
+        <div class="app-list" id="portal-apps"></div>
+      </section>
+
+      <section class="card sprouts-card" aria-labelledby="sprouts-heading">
+        <header class="card-head">
+          <h2 id="sprouts-heading">Little Sprouts</h2>
+          <span class="badge badge-muted">Same Wi-Fi room</span>
+        </header>
+        <p class="network-headline portal-headline" id="portal-sprouts-headline">
+          —
+        </p>
+        <p class="hint" id="portal-sprouts-detail"></p>
+        <ol class="step-list" id="portal-sprouts-steps"></ol>
+        <p class="hint">
+          This page only shows guidance. It never restarts the game server,
+          changes rooms, or edits SMB, DLNA or USB settings.
+        </p>
+      </section>
+
+      <noscript>
+        <section class="card">
+          <h2>Instructions without JavaScript</h2>
+          <p>
+            Join the family Wi-Fi using the printed QR from the hub dashboard,
+            then open the Cinema app:
+          </p>
+          <ul class="portal-list">
+            <li>Kodi: Videos → Files → Add videos → Add network location → SMB.</li>
+            <li>Infuse: Add Files → SMB.</li>
+            <li>Roku: Roku Media Player → choose the Cinema DLNA server.</li>
+            <li>VLC: Local Network → SMB or UPnP/DLNA.</li>
+          </ul>
+          <p>Little Sprouts: open the app on the family Wi-Fi and choose the family room.</p>
+        </section>
+      </noscript>
+    </main>
+
+    <footer class="app-footer">
+      <p>
+        Family portal · family LAN only · no cloud, no WAN listener, no admin
+        actions.
+      </p>
+    </footer>
+
+    <script type="module" src="/family/family.js"></script>
+  </body>
+</html>

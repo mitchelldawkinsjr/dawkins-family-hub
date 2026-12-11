@@ -18,6 +18,11 @@ configuration and test suites is [../docs/README.md](../docs/README.md).
 | `network-view.js` | WS3 DOM renderer for the network and traffic cards (`textContent` only) |
 | `services.js` | WS4 model: strict WireGuard/AdGuard/Tailscale validation, conflict detection, session-gated status and explicit toggles |
 | `services-view.js` | WS4 DOM renderer for the remote-access and AdGuard cards (`textContent` only) |
+| `family/index.html` | WS5 separate family portal: Cinema, USB storage and Little Sprouts instructions |
+| `family/portal.js` | WS5 model: `media.status` validation, app instructions, session-gated read monitor |
+| `family/portal-view.js` | WS5 DOM renderer for the family portal (`textContent` only) |
+| `family/family.js` | WS5 page wiring; no admin controls, secrets or mutations |
+| `family/family.css` | WS5 mobile and print layout |
 | `wifi-qr.js` | `WIFI:` payload escaping, dependency-free QR encoder (versions 1-10), SVG renderer |
 | `serve.mjs` | Local preview: static allowlist + the real WS1 app on loopback |
 
@@ -77,6 +82,93 @@ node tests/ws4-wireguard/demo.mjs --check
 
 The fixture is a loopback-only, in-memory simulator. It is never enabled by
 `node web/serve.mjs` and never reads or writes a router.
+
+To exercise the WS5 family portal (Cinema, USB storage, Little Sprouts) before
+the wiring stream implements `media.status`, run the family fixture:
+
+```sh
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+PREVIEW_PORT=8788 node web/serve.mjs
+# open <http://127.0.0.1:8788/family/>
+
+# Or sign in, read, render and assert the whole portal, then exit.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node tests/ws5-family/demo.mjs --check
+```
+
+Without an injected `mediaProvider`, `/family/` still shows every instruction
+and reports live storage as unavailable; `node web/serve.mjs` never injects a
+provider.
+
+## WS5 — Cinema and Little Sprouts family portal
+
+`/family/` is a **separate read-only page** from the authenticated administrator
+dashboard. It has no sign-in form, credential reveal, Wi-Fi QR payload, admin
+action or mutation. The full contract and hardware acceptance are in
+[../docs/WS5-FAMILY-PORTAL.md](../docs/WS5-FAMILY-PORTAL.md).
+
+### Integration contract (owned by the wiring stream)
+
+```
+POST /api/operations/media.status      (session + x-csrf-token required)
+200 { "operation": "media.status",
+      "result": {
+        "available": true,
+        "observedAt": "2026-12-11T20:00:00.000Z",
+        "usb": {
+          "state": "ready",
+          "volumes": [
+            { "label": "Cinema", "filesystem": "ext4",
+              "totalBytes": 2000000000000,
+              "freeBytes": 500000000000,
+              "readOnly": false }
+          ]
+        },
+        "cinema": {
+          "smb":  { "available": true, "share": "Cinema" },
+          "dlna": { "available": true, "name": "Beryl Cinema" }
+        }
+      } }
+```
+
+Rules the client relies on:
+
+- `available: false` is a supported "this firmware does not expose the media
+  overview" answer. The instructions stay usable and no share/server name is
+  guessed.
+- `usb.state` is `"ready" | "empty" | "unavailable"`. `ready` requires at least
+  one volume; the other states must be empty. Byte counters are non-negative
+  safe integers with `freeBytes <= totalBytes`, and `readOnly` is required.
+- `cinema.smb.share` and `cinema.dlna.name` are required only when that
+  transport says `available: true`.
+- The operation takes **no request arguments**. The body is framed, size-checked
+  and ignored; no share, path, command or service name is accepted from the
+  page.
+- The portal builds `smb://<page-host>/<share>` from the browser's own origin,
+  never from a firmware-supplied URL.
+- Add a capability entry so the fresh WS1 probe gates it. An unsupported
+  operation returns `409 capability_unsupported` and the card fails closed.
+- WS5 adds **no mutation operation**. SMB, DLNA, USB, the LAN firewall and the
+  Little Sprouts game server are never started, stopped, restarted or edited.
+- Mount `/family/` on the same origin as `/api/*` with the existing WS2/WS3
+  modules. Do not serve `serve.mjs`.
+
+### Behaviour
+
+1. **Instructions first.** Kodi, Infuse, Roku and VLC steps are always visible;
+   Roku uses DLNA because Roku Media Player does not browse SMB natively.
+2. **Session-gated live data.** Without a server-confirmed session the page says
+   **Locked** and calls no operation. With one, it reads `media.status` and the
+   WS3 `network.status` through the WS1 pipeline.
+3. **Offline vs LAN down.** WS3 connectivity distinguishes "internet is offline,
+   the room and Cinema still work" from "the family Wi-Fi is down, so room
+   discovery cannot work".
+4. **Fail closed.** Malformed, inconsistent or substituted evidence is never
+   rendered; a previous verified reading is kept and marked stale.
+5. **Printed QR first.** The join card recommends printing the Wi-Fi QR from the
+   dashboard. The portal itself never renders the password or QR payload.
+6. **Text only.** Every firmware value is written with `textContent`; volumes are
+   bounded and control characters are rejected.
 
 ## WS3 — network status and traffic
 
@@ -316,6 +408,12 @@ after every toggle.
    and peer endpoints are dropped during validation and never rendered. Remote
    access is only changed by an explicit toggle, and an exit node plus WireGuard
    is refused rather than silently combined.
+9. **Family portal is read-only.** `/family/` never reveals the Wi-Fi password,
+   a QR payload, an administrator control or a mutation. It has one allowlisted
+   read (`media.status`) plus the WS3 network read, both behind the session and
+   CSRF guard. Malformed or substituted storage evidence is discarded, and the
+   portal never starts, stops or restarts SMB, DLNA, USB or the Little Sprouts
+   game server.
 
 ## Integration contract (owned by the wiring stream)
 
@@ -347,8 +445,9 @@ Requirements:
 
 Static serving: mount `index.html`, `styles.css`, `app.js`, `api.js`,
 `dashboard.js`, `network.js`, `network-view.js`, `services.js`,
-`services-view.js`, and `wifi-qr.js` on the same origin as `/api/*`. Do not
-serve `serve.mjs` or anything outside that list. Keep the `no-store` and CSP
+`services-view.js`, `wifi-qr.js`, and the `family/` page with `family.css`,
+`family.js`, `portal.js` and `portal-view.js` on the same origin as `/api/*`. Do
+not serve `serve.mjs` or anything outside that list. Keep the `no-store` and CSP
 headers from `web/serve.mjs`.
 
 ## Tests
@@ -357,6 +456,7 @@ headers from `web/serve.mjs`.
 node --test tests/ws2-mobile/*.test.js
 node --test tests/ws3-network/*.test.js
 node --test tests/ws4-wireguard/*.test.js
+node --test tests/ws5-family/*.test.js
 npm test
 npm run build
 ```
@@ -382,6 +482,12 @@ Coverage:
   selection from verified evidence only, conflict enforcement, and real-HTTP
   refusals (no session, stale cookie, missing/wrong CSRF, wrong method, bad node
   key, malformed/oversized body) that assert the provider was never called;
+- WS5 media validation (USB states, bounds, free/total consistency, read-only
+  flag, SMB/DLNA availability, substituted evidence), app instructions for all
+  four clients, offline-vs-LAN messaging, session gating with no provider call,
+  real-HTTP refusals (no session, stale cookie, missing/wrong CSRF, wrong
+  method, malformed/oversized body), static allowlist/CSP, and secret-free
+  text-only rendering;
 - static checks: no storage, logging, eval, remote origins, or inline scripts.
 
 QR output was also cross-checked against `qrcode@1.5.3`: forced masks 0-7
@@ -396,3 +502,6 @@ Unicode payloads. Those tools are development-only and are not shipped.
 - Confirm the served dashboard renders on a phone at 320-430 px and the QR scans
   from the printed sheet.
 - Confirm no WAN listener and that OEM administration still works.
+- For the family portal, capture the Storage and Cinema SMB/DLNA probes, then
+  verify `/family/` with WAN removed: Cinema and Little Sprouts play, no service
+  restart or configuration write, and no router secrets on the page.

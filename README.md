@@ -42,6 +42,33 @@ WS6 wiring stream; until then the preview providers are test-only and the real
 service fails closed. The file, route, configuration and migration map is in
 [docs/README.md](docs/README.md).
 
+## M2 — family portal
+
+WS5 adds a separate, read-only family page at `/family/` with:
+
+- Cinema SMB/DLNA instructions for Kodi, Infuse, Roku and VLC;
+- USB storage status (state, volume, filesystem, free/total space, read-only);
+- Little Sprouts same-Wi-Fi room instructions, with internet-offline and
+  LAN-down states kept distinct;
+- a printed Wi-Fi QR recommendation for joining a new device.
+
+The portal has no sign-in form, admin action, credential reveal, Wi-Fi QR
+payload or mutation. Static instructions work without a session; live storage
+and network badges require the existing server-confirmed session and use only
+the read-only `media.status` and `network.status` operations. No game/server
+changes. See [docs/WS5-FAMILY-PORTAL.md](docs/WS5-FAMILY-PORTAL.md).
+
+```sh
+# Preview the dashboard and the family portal on loopback.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+PREVIEW_PORT=8788 node web/serve.mjs
+# open http://127.0.0.1:8788/family/
+
+# Exercise the WS5 fixture end to end.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node tests/ws5-family/demo.mjs --check
+```
+
 ## Travel companion (V2 WS1)
 
 `web/travel/` is an installable, offline-first family trip journal. It is backed
@@ -105,3 +132,5 @@ owner gate. See [`AGENTS.md`](AGENTS.md) and [`docs/SPEC.md`](docs/SPEC.md).
 - No live router deployment by agents; hardware acceptance is owner-gated.
 - Local cinema SMB/DLNA and Little Sprouts same-Wi-Fi play must remain available
   without WAN.
+- The WS5 family portal is read-only: no admin actions, credentials, QR payloads
+  or service restarts, and no game/server changes.

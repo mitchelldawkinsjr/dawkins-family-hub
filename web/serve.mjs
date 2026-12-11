@@ -16,9 +16,10 @@
  *
  * The optional `credentialProvider`, `networkProvider`, `trafficProvider`,
  * `wireguardProvider`, `wireguardToggleProvider`, `adguardProvider`,
- * `adguardToggleProvider`, `tailscaleProvider`, and `tailscaleExitNodeProvider`
- * exist only for contract tests/demos of the future authenticated allowlisted
- * operations. They are never enabled by the CLI and never read a real router.
+ * `adguardToggleProvider`, `tailscaleProvider`, `tailscaleExitNodeProvider`,
+ * and `mediaProvider` exist only for contract tests/demos of the future
+ * authenticated allowlisted operations. They are never enabled by the CLI and
+ * never read a real router.
  */
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -68,6 +69,18 @@ const STATIC_FILES = new Map(
     ["/services.js", "services.js", "text/javascript; charset=utf-8"],
     ["/services-view.js", "services-view.js", "text/javascript; charset=utf-8"],
     ["/wifi-qr.js", "wifi-qr.js", "text/javascript; charset=utf-8"],
+    // WS5 family portal: a separate read-only page, no admin controls.
+    ["/family", "family/index.html", "text/html; charset=utf-8"],
+    ["/family/", "family/index.html", "text/html; charset=utf-8"],
+    ["/family/index.html", "family/index.html", "text/html; charset=utf-8"],
+    ["/family/family.css", "family/family.css", "text/css; charset=utf-8"],
+    ["/family/family.js", "family/family.js", "text/javascript; charset=utf-8"],
+    ["/family/portal.js", "family/portal.js", "text/javascript; charset=utf-8"],
+    [
+      "/family/portal-view.js",
+      "family/portal-view.js",
+      "text/javascript; charset=utf-8",
+    ],
   ].map(([route, file, type]) => [route, { file, type }]),
 );
 
@@ -203,9 +216,10 @@ async function handleCredentialPreview(
 }
 
 /**
- * Preview-only stand-in for the WS3 `network.status` / `network.traffic` reads.
- * The provider receives only the authenticated session and clock; request
- * bodies are ignored, so there is no argument-injection surface.
+ * Preview-only stand-in for the WS3 `network.status` / `network.traffic` reads
+ * and the WS5 `media.status` read. The provider receives only the authenticated
+ * session and clock; request bodies are ignored, so there is no
+ * argument-injection surface.
  */
 async function handleNetworkPreview(
   req,
@@ -270,6 +284,7 @@ export async function startPreviewServer({
   credentialProvider = null,
   networkProvider = null,
   trafficProvider = null,
+  mediaProvider = null,
   wireguardProvider = null,
   wireguardToggleProvider = null,
   adguardProvider = null,
@@ -326,6 +341,15 @@ export async function startPreviewServer({
           return await handleNetworkPreview(req, res, {
             provider: trafficProvider,
             operationId: "network.traffic",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (mediaProvider && path === "/api/operations/media.status") {
+          return await handleNetworkPreview(req, res, {
+            provider: mediaProvider,
+            operationId: "media.status",
             sessions,
             config,
             now,
