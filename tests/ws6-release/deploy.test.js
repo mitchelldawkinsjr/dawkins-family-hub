@@ -1,7 +1,8 @@
 // WS6 reversible deployment.
 //
 // Every test runs against a temporary root. The tool never applies firewall
-// rules, never writes credentials, and defaults to a dry run. These tests prove
+// rules, never writes credentials outside owner-only (0600/0700) backups, and
+// defaults to a dry run. These tests prove
 // versioned releases, SHA-256 manifests, backups with integrity records,
 // automatic rollback on a failed health check, owner-preserving uninstall, and
 // the LAN-only firewall scope.
@@ -16,6 +17,7 @@ import {
   readFile,
   readlink,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -188,6 +190,37 @@ test("update switches releases, keeps the old release and records the backup", a
     await exists(join(updateBackup.entry.dir, "bundle", "web", "index.html")),
     true,
   );
+});
+
+test("F-001: backups holding hub.env credentials are owner-only, restore keeps 0600", async (t) => {
+  const root = await makeRoot(t);
+  const paths = resolvePaths(root);
+  await mkdir(paths.configDir, { recursive: true });
+  const ownerConfig = "HUB_ADMIN_USER=owner\nHUB_ADMIN_PASSWORD=s3cret-pass\n";
+  await writeFile(paths.configFile, ownerConfig, { mode: 0o644 });
+
+  await install(root);
+  await runDeploy({ action: "update", root, apply: true });
+  await runDeploy({ action: "rollback", root, apply: true });
+
+  const mode = async (path) => (await stat(path)).mode & 0o777;
+  for (const dir of [paths.backups, paths.configDir, paths.stateDir]) {
+    assert.equal(await mode(dir), 0o700, dir);
+  }
+  const { backups } = await runDeploy({ action: "status", root });
+  const withConfig = [];
+  for (const { dir } of backups) {
+    assert.equal(await mode(dir), 0o700, dir);
+    const copy = join(dir, "config", "hub.env");
+    if (!(await exists(copy))) continue;
+    withConfig.push(copy);
+    assert.equal(await mode(join(dir, "config")), 0o700, copy);
+    assert.equal(await mode(copy), 0o600, copy);
+  }
+  assert.ok(withConfig.length >= 2, "update and rollback must snapshot hub.env");
+  // rollback restored hub.env from a backup: still owner-only, content intact.
+  assert.equal(await mode(paths.configFile), 0o600);
+  assert.equal(await readFile(paths.configFile, "utf8"), ownerConfig);
 });
 
 test("a failed health check automatically rolls the update back", async (t) => {

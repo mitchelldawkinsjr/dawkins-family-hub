@@ -17,7 +17,9 @@
  * Default mode is a dry run. `--apply` is required for any write, so an agent
  * can inspect the plan but cannot change a host implicitly. The tool never
  * applies firewall rules; it writes a declarative LAN-only scope file for the
- * owner. It never stores credentials and never writes outside the `--root`
+ * owner. It never writes credentials of its own; the owner's `hub.env` (which
+ * may hold HUB_ADMIN_PASSWORD) is copied only into owner-only backups (dirs
+ * 0700, file 0600) and restored as 0600. It never writes outside the `--root`
  * layout it owns.
  *
  * Router firmware integration remains owner-gated hardware work. This bundle
@@ -27,6 +29,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   access,
+  chmod,
   cp,
   lstat,
   mkdir,
@@ -366,8 +369,21 @@ async function readCurrentTarget(paths) {
   return readlink(paths.current);
 }
 
+/** chmod too: mkdir's mode is masked by umask and ignored for an existing dir. */
+async function privateDir(dir) {
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  await chmod(dir, 0o700);
+}
+
+/** Copy the owner's hub.env (may hold HUB_ADMIN_PASSWORD) as owner-only. */
+async function copySecret(from, to) {
+  await privateDir(dirname(to));
+  await cp(from, to);
+  await chmod(to, 0o600);
+}
+
 async function writeState(paths, state) {
-  await mkdir(paths.stateDir, { recursive: true });
+  await privateDir(paths.stateDir);
   await writeFile(paths.stateFile, `${JSON.stringify(state, null, 2)}\n`);
 }
 
@@ -422,7 +438,7 @@ const CONFIG_TEMPLATE = [
 
 async function ensureConfigTemplate(paths) {
   if (await exists(paths.configTemplate)) return;
-  await mkdir(paths.configDir, { recursive: true });
+  await privateDir(paths.configDir);
   await writeFile(paths.configTemplate, CONFIG_TEMPLATE);
 }
 
@@ -439,12 +455,12 @@ async function hashTree(dir) {
 }
 
 async function snapshot(paths, { reason, now }) {
-  await mkdir(paths.backups, { recursive: true });
+  await privateDir(paths.backups);
   const dir = join(
     paths.backups,
     `${stamp(now)}-${reason}-${randomBytes(2).toString("hex")}`,
   );
-  await mkdir(dir, { recursive: true });
+  await privateDir(dir);
 
   const record = {
     reason,
@@ -463,8 +479,7 @@ async function snapshot(paths, { reason, now }) {
     record.bundle = true;
   }
   if (await exists(paths.configFile)) {
-    await mkdir(join(dir, "config"), { recursive: true });
-    await cp(paths.configFile, join(dir, "config", "hub.env"));
+    await copySecret(paths.configFile, join(dir, "config", "hub.env"));
     record.config = true;
   }
   if (await exists(paths.scopeFile)) {
@@ -518,8 +533,7 @@ async function restoreFromBackup(paths, { dir, record }, { now }) {
   }
 
   if (record.config) {
-    await mkdir(paths.configDir, { recursive: true });
-    await cp(join(dir, "config", "hub.env"), paths.configFile);
+    await copySecret(join(dir, "config", "hub.env"), paths.configFile);
   }
   await restoreScopeFromBackup(paths, dir);
 
@@ -894,7 +908,7 @@ function usage() {
     "  --json                      print the result as JSON",
     "  --help                      show this help",
     "",
-    "The tool never applies firewall rules and never stores credentials.",
+    "The tool never applies firewall rules. Backups of hub.env are owner-only (0600).",
   ].join("\n");
 }
 

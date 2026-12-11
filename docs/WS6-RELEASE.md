@@ -66,9 +66,14 @@ available on this firmware" and keep the instructions usable.
    every operation goes through the real allowlist and capability probe.
 4. **Exact static allowlist.** `/serve.mjs`, `/hub-service.mjs`, `/deploy.mjs`,
    `/package.json`, `/README.md`, `/travel/` and the repository are not served.
-5. **No credentials at rest.** The installer writes a credential-free
-   `hub.env.example`; an owner-provided `hub.env` is validated but never
-   rewritten, printed or backed up to a served location.
+5. **No credentials of its own; owner secrets stay owner-only.** The installer
+   writes a credential-free `hub.env.example`. An owner-provided `hub.env` may
+   hold `HUB_ADMIN_USER`/`HUB_ADMIN_PASSWORD`; it is validated, never printed or
+   served, and is copied into every update/rollback/uninstall snapshot so a
+   rollback restores the matching config. Those copies are mode `0600` inside
+   `0700` directories (`config/`, `state/`, `backups/` and each snapshot), and a
+   restored `hub.env` is written back as `0600`. Uninstall keeps `backups/`, so
+   delete them (or use `--purge`) after rotating the password.
 6. **No shell execution.** Neither the service nor the deploy tool imports
    `child_process` or uses `eval`/`new Function`.
 7. **Owner files are never touched.** The tool writes only inside
@@ -87,7 +92,7 @@ available on this firmware" and keep the instructions usable.
   backups/<stamp>-<reason>-<hex>/
     backup.json                     reason, previous release, file hashes
     bundle/                         copy of the previous release
-    config/hub.env                  copy when it existed
+    config/hub.env                  copy when it existed (0600, dirs 0700)
     firewall/lan-scope.txt          copy when it existed
 ```
 
@@ -236,7 +241,8 @@ Any of the following requires stopping and restoring the OEM state:
 - a firmware interface that does not match the captured probe;
 - a failed health check that does not restore the previous release;
 - any change to OEM admin, DHCP, DNS, SMB/DLNA, USB or the Little Sprouts server;
-- a credential or QR secret written to disk, logs, backups or the served bundle.
+- a credential or QR secret written to logs or the served bundle, or to disk
+  anywhere other than the owner's `hub.env` and its `0600` backup copies.
 
 ## Verification
 
