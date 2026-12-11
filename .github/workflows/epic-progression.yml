@@ -24,7 +24,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node scripts/run-epic-progression.mjs
+      # SEOS_EPIC_HUB may list several epics (e.g. 1,8); each progresses independently.
+      - run: |
+          rc=0
+          for h in ${SEOS_EPIC_HUB//,/ }; do SEOS_EPIC_HUB=$h node scripts/run-epic-progression.mjs || rc=1; done
+          exit $rc
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
