@@ -1,7 +1,7 @@
 // Dawkins Family Hub — travel companion browser entry.
 // Rendering builds elements and sets textContent only — no raw HTML
-// assignment anywhere — so trip, itinerary and journal content is always
-// inert (see docs/travel/threat-model.md).
+// assignment anywhere — so trip, itinerary, wallet and journal content is
+// always inert (see docs/travel/threat-model.md).
 //
 // Itinerary rules (WS2):
 //   * a trip contains days, activities and meeting points, each carrying a
@@ -11,13 +11,22 @@
 //   * the local cache always renders after leaving the LAN;
 //   * "last synced" is persisted and the stale banner clears after a
 //     successful reconnect sync.
-// Offline: cached schedule renders, new writes queue in the outbox, and the
-// session token is intentionally absent (memory only), so the app comes up
-// read-only until the family passcode is re-entered.
+// Wallet rules (WS3):
+//   * a trip also carries tickets and reservations; travel documents are
+//     family-wide and tracked by expiry;
+//   * everything is cached locally, so tickets, reservations and documents
+//     render at the airport with airplane mode on and no LAN;
+//   * booking references and document numbers are masked in the DOM until an
+//     explicit reveal (document numbers additionally need a parent session).
+//     The reveal state is memory-only and is never persisted.
+// Offline: cached schedule and wallet render, new writes queue in the outbox,
+// and the session token is intentionally absent (memory only), so the app
+// comes up read-only until the family passcode is re-entered.
 
 import {
   ENROLL_CODE_RE,
   RecordError,
+  SENSITIVE_FIELDS,
   formatDateLabel,
   formatZonedTime,
   isValidCalendarDate,
@@ -96,9 +105,23 @@ export function boot() {
     baseUrl: typeof location !== "undefined" ? location.origin : "",
   });
 
-  // Only one itinerary record is being edited at a time (the forms are on one
-  // device). Creating a new record clears this; saving reuses the id/version.
+  // Only one itinerary/wallet record is being edited at a time (the forms are
+  // on one device). Creating a new record clears this; saving reuses the
+  // id/version.
   let editing = null;
+
+  // Ids whose sensitive value the user explicitly revealed. Memory only: a
+  // relaunch, sign-out or sync never makes a reference visible by default.
+  const revealed = new Set();
+
+  function revealAllowed(record) {
+    // A passport/visa number needs a parent session (and therefore the family
+    // passcode). A booking reference is local trip data and can be revealed
+    // with an explicit tap, even offline, so a ticket stays usable at the
+    // airport with no LAN. Revealing never writes anything to storage.
+    if (record.type === "travel-document") return sync.sessionRole() === "parent";
+    return true;
+  }
 
   // Service worker registration is only possible in a secure context
   // (trusted HTTPS, or loopback during development). On plain LAN HTTP we
@@ -363,6 +386,201 @@ export function boot() {
     section.appendChild(itinerary);
   }
 
+  // --- offline wallet (WS3) -------------------------------------------------
+
+  const MS_PER_DAY = 86_400_000;
+  const DOCUMENT_SOON_DAYS = 90;
+
+  function kindLabel(value) {
+    const text = String(value || "other").replace(/-/g, " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  // Calendar-day difference against the device's local today. Date-only
+  // values never shift across zones, so an expiry is the same calendar day
+  // for every family member.
+  function calendarDaysUntil(date) {
+    if (!isValidCalendarDate(date)) return null;
+    const [year, month, day] = date.split("-").map(Number);
+    const target = Date.UTC(year, month - 1, day);
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((target - today) / MS_PER_DAY);
+  }
+
+  function documentExpiry(fields) {
+    if (!fields.expiryDate) return { state: "none", label: "No expiry recorded" };
+    const days = calendarDaysUntil(fields.expiryDate);
+    if (days === null) return { state: "unknown", label: "Expiry date unreadable" };
+    const dateLabel = safeDateLabel(fields.expiryDate);
+    if (days < 0) return { state: "expired", label: `Expired ${dateLabel} — ${-days} day(s) ago` };
+    if (days === 0) return { state: "soon", label: `Expires today — ${dateLabel}` };
+    if (days <= DOCUMENT_SOON_DAYS) return { state: "soon", label: `Expires ${dateLabel} — in ${days} day(s)` };
+    return { state: "ok", label: `Expires ${dateLabel} — in ${days} day(s)` };
+  }
+
+  function zonedShort(date, time, timeZone) {
+    if (!time) return safeDateLabel(date);
+    if (!isValidTimeZone(timeZone)) return `${safeDateLabel(date)} ${time}`;
+    try {
+      const formatted = formatZonedTime({ date, time, timeZone, locale: "en-US" });
+      const offset = formatted.offsetLabel ? ` (${formatted.offsetLabel})` : "";
+      return `${safeDateLabel(date)} ${formatted.label}${offset}`;
+    } catch {
+      return `${safeDateLabel(date)} ${time}`;
+    }
+  }
+
+  function ticketWhen(fields, trip) {
+    if (!isValidCalendarDate(fields.date)) return String(fields.date || "");
+    const timeZone = recordTimeZone(fields, trip);
+    let label = zonedShort(fields.date, fields.time, timeZone);
+    if (fields.endDate || fields.endTime) {
+      const endDate = isValidCalendarDate(fields.endDate) ? fields.endDate : fields.date;
+      label += ` → ${zonedShort(endDate, fields.endTime, timeZone)}`;
+    }
+    return label;
+  }
+
+  function reservationWhen(fields, trip) {
+    if (!isValidCalendarDate(fields.date)) return String(fields.date || "");
+    const timeZone = recordTimeZone(fields, trip);
+    let label = zonedShort(fields.date, fields.time, timeZone);
+    if (isValidCalendarDate(fields.endDate)) label += ` – ${safeDateLabel(fields.endDate)}`;
+    return label;
+  }
+
+  function compareByWhen(a, b) {
+    return (
+      String(a.fields.date).localeCompare(String(b.fields.date)) ||
+      String(a.fields.time || "99:99").localeCompare(String(b.fields.time || "99:99")) ||
+      String(a.fields.title).localeCompare(String(b.fields.title))
+    );
+  }
+
+  // Masked-by-default sensitive value. The real value is only written to the
+  // DOM after an explicit reveal; it is never placed in an attribute, log or
+  // URL. `Reveal` is re-created per render, so a relaunch re-masks everything.
+  function addSensitive(parent, record, label) {
+    for (const key of SENSITIVE_FIELDS[record.type] || []) {
+      const value = record.fields[key];
+      if (typeof value !== "string" || value.length === 0) continue;
+      const row = document.createElement("p");
+      row.className = "sensitive";
+      if (revealed.has(record.id)) {
+        row.textContent = `${label}: ${value}`;
+        row.appendChild(
+          makeButton("Hide", () => {
+            revealed.delete(record.id);
+            render();
+          }, record, "conceal")
+        );
+      } else if (revealAllowed(record)) {
+        row.textContent = `${label}: ••••••`;
+        row.appendChild(
+          makeButton("Reveal", () => {
+            revealed.add(record.id);
+            render();
+          }, record, "reveal")
+        );
+      } else {
+        row.textContent = `${label}: •••••• (a parent sign-in is required to reveal it)`;
+      }
+      parent.appendChild(row);
+    }
+  }
+
+  function renderWallet(section, trip, canEdit) {
+    const tickets = store.listRecords("ticket", { tripId: trip.id }).sort(compareByWhen);
+    const reservations = store.listRecords("reservation", { tripId: trip.id }).sort(compareByWhen);
+    if (tickets.length === 0 && reservations.length === 0) return;
+
+    const wallet = document.createElement("div");
+    wallet.className = "wallet";
+
+    if (tickets.length > 0) {
+      addText(wallet, "h4", "Tickets");
+      const list = document.createElement("ul");
+      list.className = "tickets";
+      for (const ticket of tickets) {
+        const li = document.createElement("li");
+        li.className = "ticket";
+        addText(li, "p", `${kindLabel(ticket.fields.kind)} · ${ticket.fields.title}`, "wallet-title");
+        addText(li, "p", ticketWhen(ticket.fields, trip), "wallet-when");
+        const meta = [];
+        if (ticket.fields.provider) meta.push(ticket.fields.provider);
+        if (ticket.fields.passenger) meta.push(`Passenger: ${ticket.fields.passenger}`);
+        if (ticket.fields.seat) meta.push(`Seat ${ticket.fields.seat}`);
+        if (ticket.fields.gate) meta.push(`Gate ${ticket.fields.gate}`);
+        if (ticket.fields.location) meta.push(`From ${ticket.fields.location}`);
+        if (ticket.fields.destination) meta.push(`To ${ticket.fields.destination}`);
+        if (meta.length > 0) addText(li, "p", meta.join(" · "), "wallet-meta");
+        addSensitive(li, ticket, "Confirmation");
+        if (ticket.fields.notes) addText(li, "p", ticket.fields.notes, "wallet-notes");
+        if (canEdit) addActionRow(li, ticket, "ticket");
+        list.appendChild(li);
+      }
+      wallet.appendChild(list);
+    }
+
+    if (reservations.length > 0) {
+      addText(wallet, "h4", "Reservations");
+      const list = document.createElement("ul");
+      list.className = "reservations";
+      for (const reservation of reservations) {
+        const li = document.createElement("li");
+        li.className = "reservation";
+        addText(li, "p", `${kindLabel(reservation.fields.kind)} · ${reservation.fields.title}`, "wallet-title");
+        addText(li, "p", reservationWhen(reservation.fields, trip), "wallet-when");
+        const meta = [];
+        if (reservation.fields.provider) meta.push(reservation.fields.provider);
+        if (reservation.fields.address) meta.push(reservation.fields.address);
+        if (reservation.fields.phone) meta.push(reservation.fields.phone);
+        if (meta.length > 0) addText(li, "p", meta.join(" · "), "wallet-meta");
+        addSensitive(li, reservation, "Confirmation");
+        if (reservation.fields.notes) addText(li, "p", reservation.fields.notes, "wallet-notes");
+        if (canEdit) addActionRow(li, reservation, "reservation");
+        list.appendChild(li);
+      }
+      wallet.appendChild(list);
+    }
+
+    section.appendChild(wallet);
+  }
+
+  function renderDocuments(container, canEdit) {
+    const documents = store.listRecords("travel-document").sort((a, b) => {
+      const expiryA = a.fields.expiryDate || "9999-12-31";
+      const expiryB = b.fields.expiryDate || "9999-12-31";
+      return (
+        expiryA.localeCompare(expiryB) ||
+        String(a.fields.title).localeCompare(String(b.fields.title))
+      );
+    });
+    if (documents.length === 0) {
+      addText(container, "p", "No travel documents saved yet.", "wallet-empty");
+      return;
+    }
+    const list = document.createElement("ul");
+    list.className = "documents";
+    for (const doc of documents) {
+      const expiry = documentExpiry(doc.fields);
+      const li = document.createElement("li");
+      li.className = `document ${expiry.state}`;
+      addText(li, "p", `${kindLabel(doc.fields.kind)} · ${doc.fields.title}`, "wallet-title");
+      const meta = [];
+      if (doc.fields.holder) meta.push(doc.fields.holder);
+      if (doc.fields.issuingCountry) meta.push(doc.fields.issuingCountry);
+      if (meta.length > 0) addText(li, "p", meta.join(" · "), "wallet-meta");
+      addText(li, "p", expiry.label, `expiry ${expiry.state}`);
+      addSensitive(li, doc, "Document number");
+      if (doc.fields.notes) addText(li, "p", doc.fields.notes, "wallet-notes");
+      if (canEdit) addActionRow(li, doc, "travel-document");
+      list.appendChild(li);
+    }
+    container.appendChild(list);
+  }
+
   function render() {
     const deviceId = store.getDeviceId();
     const canEdit = sync.sessionRole() === "parent";
@@ -372,6 +590,8 @@ export function boot() {
     setHidden("compose-section", !deviceId);
     setHidden("trip-form", !canEdit);
     setHidden("itinerary-forms", !deviceId || !canEdit);
+    setHidden("wallet-forms", !deviceId || !canEdit);
+    setHidden("documents-section", !deviceId);
     setText("session-status", sessionStatusText());
     setNetStatus();
 
@@ -380,6 +600,12 @@ export function boot() {
       canEdit ? "" : "Read-only schedule — a parent device can change the itinerary."
     );
     setHidden("schedule-mode", !deviceId || canEdit);
+
+    setText(
+      "documents-mode",
+      canEdit ? "" : "Read-only documents — a parent device can change them."
+    );
+    setHidden("documents-mode", !deviceId || canEdit);
 
     const trips = store.listRecords("trip");
     const container = el("trips");
@@ -392,7 +618,14 @@ export function boot() {
       }
     }
 
-    const selects = [el("entry-trip"), el("day-trip"), el("activity-trip"), el("meeting-trip")].filter(Boolean);
+    const selects = [
+      el("entry-trip"),
+      el("day-trip"),
+      el("activity-trip"),
+      el("meeting-trip"),
+      el("ticket-trip"),
+      el("reservation-trip"),
+    ].filter(Boolean);
     for (const select of selects) select.replaceChildren();
 
     for (const trip of trips) {
@@ -416,6 +649,7 @@ export function boot() {
       if (canEdit) addActionRow(section, trip, "trip");
 
       renderItinerary(section, trip, canEdit);
+      renderWallet(section, trip, canEdit);
 
       const list = document.createElement("ul");
       for (const entry of store.listRecords("journal-entry", { tripId: trip.id })) {
@@ -437,6 +671,12 @@ export function boot() {
         option.textContent = trip.fields.title;
         select.appendChild(option);
       }
+    }
+
+    const documents = el("documents");
+    if (documents) {
+      documents.replaceChildren();
+      renderDocuments(documents, canEdit);
     }
 
     const queued = store.outbox().length;
@@ -500,6 +740,9 @@ export function boot() {
     }
     editing = { type, record };
     const fields = record.fields;
+    // Editing a sensitive record re-masks it: the old revealed value must not
+    // stay on screen after the form is opened.
+    revealed.delete(record.id);
     if (type === "trip") {
       fill("trip-title", fields.title);
       fill("trip-destination", fields.destination || "");
@@ -536,6 +779,48 @@ export function boot() {
       const emergency = el("meeting-emergency");
       if (emergency) emergency.checked = fields.emergency === true;
       setText("meeting-note", "Editing this meeting point — save to update.");
+    } else if (type === "ticket") {
+      fill("ticket-trip", fields.tripId);
+      fill("ticket-kind", fields.kind || "flight");
+      fill("ticket-title", fields.title);
+      fill("ticket-provider", fields.provider || "");
+      fill("ticket-confirmation", fields.confirmation || "");
+      fill("ticket-passenger", fields.passenger || "");
+      fill("ticket-date", fields.date);
+      fill("ticket-time", fields.time || "");
+      fill("ticket-timezone", fields.timeZone);
+      fill("ticket-end-date", fields.endDate || "");
+      fill("ticket-end-time", fields.endTime || "");
+      fill("ticket-location", fields.location || "");
+      fill("ticket-destination", fields.destination || "");
+      fill("ticket-seat", fields.seat || "");
+      fill("ticket-gate", fields.gate || "");
+      fill("ticket-notes", fields.notes || "");
+      setText("ticket-note", "Editing this ticket — save to update.");
+    } else if (type === "reservation") {
+      fill("reservation-trip", fields.tripId);
+      fill("reservation-kind", fields.kind || "lodging");
+      fill("reservation-title", fields.title);
+      fill("reservation-provider", fields.provider || "");
+      fill("reservation-confirmation", fields.confirmation || "");
+      fill("reservation-date", fields.date);
+      fill("reservation-time", fields.time || "");
+      fill("reservation-timezone", fields.timeZone);
+      fill("reservation-end-date", fields.endDate || "");
+      fill("reservation-address", fields.address || "");
+      fill("reservation-phone", fields.phone || "");
+      fill("reservation-notes", fields.notes || "");
+      setText("reservation-note", "Editing this reservation — save to update.");
+    } else if (type === "travel-document") {
+      fill("document-kind", fields.kind || "passport");
+      fill("document-title", fields.title);
+      fill("document-holder", fields.holder || "");
+      fill("document-number", fields.number || "");
+      fill("document-country", fields.issuingCountry || "");
+      fill("document-issue", fields.issueDate || "");
+      fill("document-expiry", fields.expiryDate || "");
+      fill("document-notes", fields.notes || "");
+      setText("document-note", "Editing this document — save to update.");
     }
     setText("itinerary-note", "Editing a saved item — save to update.");
   }
@@ -777,6 +1062,173 @@ export function boot() {
     if (editing && editing.type === "meeting-point") editing = null;
     const saved = await saveOfflineFirst(record, "meeting-note");
     if (saved) setText("meeting-note", existing ? "Meeting point updated." : "Meeting point saved.");
+  });
+
+  // --- wallet handlers (WS3) ------------------------------------------------
+
+  on("ticket-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("ticket-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("ticket-note", "Only a parent device can edit tickets.");
+      return;
+    }
+    const existing = editing && editing.type === "ticket" ? editing.record : null;
+    const tripId = val("ticket-trip") || (existing ? existing.fields.tripId : "");
+    if (!tripId) {
+      setText("ticket-note", "Create a trip first.");
+      return;
+    }
+    const trip = store.getRecord(tripId);
+    const fields = {
+      tripId,
+      kind: field("ticket-kind", existing ? existing.fields.kind : "flight"),
+      title: val("ticket-title"),
+      provider: field("ticket-provider", existing ? existing.fields.provider || "" : ""),
+      confirmation: field("ticket-confirmation", existing ? existing.fields.confirmation || "" : ""),
+      passenger: field("ticket-passenger", existing ? existing.fields.passenger || "" : ""),
+      date: val("ticket-date") || (existing ? existing.fields.date : ""),
+      time: field("ticket-time", existing ? existing.fields.time || "" : ""),
+      timeZone:
+        val("ticket-timezone") ||
+        (existing ? existing.fields.timeZone : "") ||
+        (trip && trip.fields.timeZone) ||
+        browserTimeZone(),
+      endDate: field("ticket-end-date", existing ? existing.fields.endDate || "" : ""),
+      endTime: field("ticket-end-time", existing ? existing.fields.endTime || "" : ""),
+      location: field("ticket-location", existing ? existing.fields.location || "" : ""),
+      destination: field("ticket-destination", existing ? existing.fields.destination || "" : ""),
+      seat: field("ticket-seat", existing ? existing.fields.seat || "" : ""),
+      gate: field("ticket-gate", existing ? existing.fields.gate || "" : ""),
+      notes: field("ticket-notes", existing ? existing.fields.notes || "" : ""),
+    };
+    if (!fields.title) {
+      setText("ticket-note", "A ticket needs a title.");
+      return;
+    }
+    if (!isValidCalendarDate(fields.date)) {
+      setText("ticket-note", "Pick the travel date (YYYY-MM-DD).");
+      return;
+    }
+    const record = buildRecord("ticket", fields, existing);
+    for (const id of [
+      "ticket-title",
+      "ticket-provider",
+      "ticket-confirmation",
+      "ticket-passenger",
+      "ticket-date",
+      "ticket-time",
+      "ticket-end-date",
+      "ticket-end-time",
+      "ticket-location",
+      "ticket-destination",
+      "ticket-seat",
+      "ticket-gate",
+      "ticket-notes",
+    ]) {
+      fill(id, "");
+    }
+    if (editing && editing.type === "ticket") editing = null;
+    const saved = await saveOfflineFirst(record, "ticket-note");
+    if (saved) setText("ticket-note", existing ? "Ticket updated." : "Ticket saved.");
+  });
+
+  on("reservation-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("reservation-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("reservation-note", "Only a parent device can edit reservations.");
+      return;
+    }
+    const existing = editing && editing.type === "reservation" ? editing.record : null;
+    const tripId = val("reservation-trip") || (existing ? existing.fields.tripId : "");
+    if (!tripId) {
+      setText("reservation-note", "Create a trip first.");
+      return;
+    }
+    const trip = store.getRecord(tripId);
+    const fields = {
+      tripId,
+      kind: field("reservation-kind", existing ? existing.fields.kind : "lodging"),
+      title: val("reservation-title"),
+      provider: field("reservation-provider", existing ? existing.fields.provider || "" : ""),
+      confirmation: field("reservation-confirmation", existing ? existing.fields.confirmation || "" : ""),
+      date: val("reservation-date") || (existing ? existing.fields.date : ""),
+      time: field("reservation-time", existing ? existing.fields.time || "" : ""),
+      timeZone:
+        val("reservation-timezone") ||
+        (existing ? existing.fields.timeZone : "") ||
+        (trip && trip.fields.timeZone) ||
+        browserTimeZone(),
+      endDate: field("reservation-end-date", existing ? existing.fields.endDate || "" : ""),
+      address: field("reservation-address", existing ? existing.fields.address || "" : ""),
+      phone: field("reservation-phone", existing ? existing.fields.phone || "" : ""),
+      notes: field("reservation-notes", existing ? existing.fields.notes || "" : ""),
+    };
+    if (!fields.title) {
+      setText("reservation-note", "A reservation needs a title.");
+      return;
+    }
+    if (!isValidCalendarDate(fields.date)) {
+      setText("reservation-note", "Pick the start date (YYYY-MM-DD).");
+      return;
+    }
+    const record = buildRecord("reservation", fields, existing);
+    for (const id of [
+      "reservation-title",
+      "reservation-provider",
+      "reservation-confirmation",
+      "reservation-date",
+      "reservation-time",
+      "reservation-end-date",
+      "reservation-address",
+      "reservation-phone",
+      "reservation-notes",
+    ]) {
+      fill(id, "");
+    }
+    if (editing && editing.type === "reservation") editing = null;
+    const saved = await saveOfflineFirst(record, "reservation-note");
+    if (saved) setText("reservation-note", existing ? "Reservation updated." : "Reservation saved.");
+  });
+
+  on("document-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("document-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("document-note", "Only a parent device can edit travel documents.");
+      return;
+    }
+    const existing = editing && editing.type === "travel-document" ? editing.record : null;
+    const fields = {
+      kind: field("document-kind", existing ? existing.fields.kind : "passport"),
+      title: val("document-title"),
+      holder: field("document-holder", existing ? existing.fields.holder || "" : ""),
+      number: field("document-number", existing ? existing.fields.number || "" : ""),
+      issuingCountry: field("document-country", existing ? existing.fields.issuingCountry || "" : ""),
+      issueDate: field("document-issue", existing ? existing.fields.issueDate || "" : ""),
+      expiryDate: field("document-expiry", existing ? existing.fields.expiryDate || "" : ""),
+      notes: field("document-notes", existing ? existing.fields.notes || "" : ""),
+    };
+    if (!fields.title) {
+      setText("document-note", "A document needs a title.");
+      return;
+    }
+    const record = buildRecord("travel-document", fields, existing);
+    for (const id of [
+      "document-title",
+      "document-holder",
+      "document-number",
+      "document-country",
+      "document-issue",
+      "document-expiry",
+      "document-notes",
+    ]) {
+      fill(id, "");
+    }
+    if (editing && editing.type === "travel-document") editing = null;
+    const saved = await saveOfflineFirst(record, "document-note");
+    if (saved) setText("document-note", existing ? "Document updated." : "Document saved.");
   });
 
   on("sync-now", "click", async () => {

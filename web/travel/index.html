@@ -47,6 +47,12 @@
     <div id="trips"></div>
   </section>
 
+  <section id="documents-section" hidden>
+    <h2>Travel documents</h2>
+    <p id="documents-mode" hidden></p>
+    <div id="documents"></div>
+  </section>
+
   <section id="compose-section" hidden>
     <h2>Add journal entry</h2>
     <form id="entry-form">
@@ -110,6 +116,86 @@
         <button type="submit">Save meeting point</button>
       </form>
       <p id="meeting-note"></p>
+    </div>
+
+    <div id="wallet-forms" hidden>
+      <h2>Tickets, reservations &amp; documents <small>(parent devices)</small></h2>
+      <p id="wallet-note">Everything here is saved on this device for offline use. Booking references and document numbers stay masked until you reveal them; a document number needs a parent sign-in.</p>
+
+      <h3>Add or edit a ticket</h3>
+      <form id="ticket-form">
+        <select id="ticket-trip"></select>
+        <select id="ticket-kind">
+          <option value="flight">Flight</option>
+          <option value="train">Train</option>
+          <option value="bus">Bus</option>
+          <option value="ferry">Ferry</option>
+          <option value="event">Event</option>
+          <option value="parking">Parking</option>
+          <option value="other">Other</option>
+        </select>
+        <input id="ticket-title" placeholder="Ticket title, e.g. AF 1234 to Rome">
+        <input id="ticket-provider" placeholder="Airline, rail or venue">
+        <input id="ticket-confirmation" placeholder="Booking confirmation (masked by default)">
+        <input id="ticket-passenger" placeholder="Passenger">
+        <input id="ticket-date" placeholder="Travel date YYYY-MM-DD">
+        <input id="ticket-time" placeholder="Departure time HH:MM (optional)">
+        <input id="ticket-timezone" placeholder="Time zone (blank = trip zone)">
+        <input id="ticket-end-date" placeholder="Arrival date YYYY-MM-DD (optional)">
+        <input id="ticket-end-time" placeholder="Arrival time HH:MM (optional)">
+        <input id="ticket-location" placeholder="From, e.g. CDG Terminal 2E">
+        <input id="ticket-destination" placeholder="To, e.g. FCO">
+        <input id="ticket-seat" placeholder="Seat">
+        <input id="ticket-gate" placeholder="Gate">
+        <textarea id="ticket-notes" placeholder="Ticket notes"></textarea>
+        <button type="submit">Save ticket</button>
+      </form>
+      <p id="ticket-note"></p>
+
+      <h3>Add or edit a reservation</h3>
+      <form id="reservation-form">
+        <select id="reservation-trip"></select>
+        <select id="reservation-kind">
+          <option value="lodging">Lodging</option>
+          <option value="car">Car rental</option>
+          <option value="restaurant">Restaurant</option>
+          <option value="tour">Tour</option>
+          <option value="other">Other</option>
+        </select>
+        <input id="reservation-title" placeholder="Reservation title, e.g. Hotel Lutetia">
+        <input id="reservation-provider" placeholder="Provider">
+        <input id="reservation-confirmation" placeholder="Booking confirmation (masked by default)">
+        <input id="reservation-date" placeholder="Start/check-in date YYYY-MM-DD">
+        <input id="reservation-time" placeholder="Check-in time HH:MM (optional)">
+        <input id="reservation-timezone" placeholder="Time zone (blank = trip zone)">
+        <input id="reservation-end-date" placeholder="End/check-out date YYYY-MM-DD (optional)">
+        <input id="reservation-address" placeholder="Address">
+        <input id="reservation-phone" placeholder="Phone">
+        <textarea id="reservation-notes" placeholder="Reservation notes"></textarea>
+        <button type="submit">Save reservation</button>
+      </form>
+      <p id="reservation-note"></p>
+
+      <h3>Add or edit a travel document</h3>
+      <form id="document-form">
+        <select id="document-kind">
+          <option value="passport">Passport</option>
+          <option value="visa">Visa</option>
+          <option value="id-card">ID card</option>
+          <option value="insurance">Insurance</option>
+          <option value="vaccination">Vaccination</option>
+          <option value="other">Other</option>
+        </select>
+        <input id="document-title" placeholder="Document title, e.g. Maya passport">
+        <input id="document-holder" placeholder="Holder">
+        <input id="document-number" placeholder="Document number (masked by default)">
+        <input id="document-country" placeholder="Issuing country">
+        <input id="document-issue" placeholder="Issue date YYYY-MM-DD (optional)">
+        <input id="document-expiry" placeholder="Expiry date YYYY-MM-DD (optional)">
+        <textarea id="document-notes" placeholder="Where the physical document is kept"></textarea>
+        <button type="submit">Save document</button>
+      </form>
+      <p id="document-note"></p>
     </div>
   </section>
 </body>
