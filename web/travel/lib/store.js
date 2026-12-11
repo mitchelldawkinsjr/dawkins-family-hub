@@ -12,6 +12,9 @@ export const STORAGE_KEYS = {
   device: "dfh.travel.device.v1",
   cursor: "dfh.travel.cursor.v1",
   quarantine: "dfh.travel.quarantine.v1",
+  // Non-secret freshness marker for the read-only schedule. No credential or
+  // API response is ever written here.
+  lastSync: "dfh.travel.lastsync.v1",
 };
 
 // The complete allowlist of storage keys this app may write. Tests scan the
@@ -86,6 +89,14 @@ export function createLocalStore({ storage, limits = LIMITS }) {
     },
     setCursor(seq) {
       writeJson(storage, STORAGE_KEYS.cursor, seq);
+    },
+    getLastSyncedAt() {
+      const value = readJson(storage, STORAGE_KEYS.lastSync, null);
+      return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+    },
+    setLastSyncedAt(at) {
+      if (typeof at !== "number" || !Number.isInteger(at) || at < 0) return;
+      writeJson(storage, STORAGE_KEYS.lastSync, at);
     },
 
     getRecord(id) {
