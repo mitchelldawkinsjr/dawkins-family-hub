@@ -14,9 +14,10 @@
  * - responses are `no-store` with a strict Content-Security-Policy;
  * - nothing is logged except the startup line (no credentials, no bodies).
  *
- * The optional `credentialProvider` exists only for contract tests/demos of
- * the future authenticated `wifi.credentials` allowlisted operation. It is
- * never enabled by the CLI and never reads a real router.
+ * The optional `credentialProvider`, `networkProvider`, and `trafficProvider`
+ * exist only for contract tests/demos of the future authenticated allowlisted
+ * operations (`wifi.credentials`, `network.status`, `network.traffic`). They are
+ * never enabled by the CLI and never read a real router.
  */
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -61,6 +62,8 @@ const STATIC_FILES = new Map(
     ["/app.js", "app.js", "text/javascript; charset=utf-8"],
     ["/api.js", "api.js", "text/javascript; charset=utf-8"],
     ["/dashboard.js", "dashboard.js", "text/javascript; charset=utf-8"],
+    ["/network.js", "network.js", "text/javascript; charset=utf-8"],
+    ["/network-view.js", "network-view.js", "text/javascript; charset=utf-8"],
     ["/wifi-qr.js", "wifi-qr.js", "text/javascript; charset=utf-8"],
   ].map(([route, file, type]) => [route, { file, type }]),
 );
@@ -132,14 +135,11 @@ function requireCsrf(req, session) {
 }
 
 /**
- * Preview-only stand-in for an allowlisted `wifi.credentials` operation.
- * Enforces the same LAN guard, session, CSRF, and body limits as WS1.
+ * Shared guard for preview-only operation stand-ins. Enforces the same LAN
+ * guard, session, CSRF, method, and body limits as WS1. Request content is
+ * drained and ignored: no value from the body reaches a provider.
  */
-async function handleCredentialPreview(
-  req,
-  res,
-  { credentialProvider, sessions, config },
-) {
+async function requirePreviewSession(req, sessions, config) {
   if (req.method !== "POST") {
     throw new HttpError(405, "method_not_allowed", "Method not allowed");
   }
@@ -153,6 +153,18 @@ async function handleCredentialPreview(
   const session = requireSession(req, sessions, config);
   requireCsrf(req, session);
   await readJsonBody(req, { maxBodyBytes: config.maxBodyBytes });
+  return session;
+}
+
+/**
+ * Preview-only stand-in for an allowlisted `wifi.credentials` operation.
+ */
+async function handleCredentialPreview(
+  req,
+  res,
+  { credentialProvider, sessions, config },
+) {
+  const session = await requirePreviewSession(req, sessions, config);
 
   let result;
   try {
@@ -169,11 +181,37 @@ async function handleCredentialPreview(
   });
 }
 
+/**
+ * Preview-only stand-in for the WS3 `network.status` / `network.traffic` reads.
+ * The provider receives only the authenticated session and clock; request
+ * bodies are ignored, so there is no argument-injection surface.
+ */
+async function handleNetworkPreview(
+  req,
+  res,
+  { provider, operationId, sessions, config, now },
+) {
+  const session = await requirePreviewSession(req, sessions, config);
+
+  let result;
+  try {
+    result = await provider({ session, now });
+  } catch {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  if (!result || typeof result !== "object") {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  return sendJson(res, 200, { operation: operationId, result });
+}
+
 export async function startPreviewServer({
   host = "127.0.0.1",
   port = 8788,
   config = loadConfig(),
   credentialProvider = null,
+  networkProvider = null,
+  trafficProvider = null,
   now = () => Date.now(),
 } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) {
@@ -209,6 +247,24 @@ export async function startPreviewServer({
             credentialProvider,
             sessions,
             config,
+          });
+        }
+        if (networkProvider && path === "/api/operations/network.status") {
+          return await handleNetworkPreview(req, res, {
+            provider: networkProvider,
+            operationId: "network.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (trafficProvider && path === "/api/operations/network.traffic") {
+          return await handleNetworkPreview(req, res, {
+            provider: trafficProvider,
+            operationId: "network.traffic",
+            sessions,
+            config,
+            now,
           });
         }
         if (path === "/healthz" || path.startsWith("/api/")) {

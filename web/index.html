@@ -105,6 +105,101 @@
           </p>
         </section>
 
+        <section class="card network-card" aria-labelledby="network-heading">
+          <header class="card-head">
+            <h2 id="network-heading">Network</h2>
+            <button
+              type="button"
+              class="button button-quiet"
+              id="network-refresh"
+            >
+              Refresh
+            </button>
+          </header>
+          <p class="network-headline" id="network-headline">—</p>
+          <p class="hint" id="network-detail"></p>
+          <div class="status-row">
+            <span class="status-pill">
+              LAN
+              <span class="badge" id="lan-state">—</span>
+            </span>
+            <span class="status-pill">
+              WAN
+              <span class="badge" id="wan-state">—</span>
+            </span>
+            <span class="status-pill">
+              Internet
+              <span class="badge" id="internet-state">—</span>
+            </span>
+          </div>
+          <dl class="facts">
+            <div>
+              <dt>LAN address</dt>
+              <dd id="lan-address">—</dd>
+            </div>
+            <div>
+              <dt>DHCP</dt>
+              <dd id="dhcp-state">—</dd>
+            </div>
+            <div>
+              <dt>WAN address</dt>
+              <dd id="wan-address">—</dd>
+            </div>
+            <div>
+              <dt>WAN link</dt>
+              <dd id="wan-protocol">—</dd>
+            </div>
+            <div>
+              <dt>Internet latency</dt>
+              <dd id="internet-latency">—</dd>
+            </div>
+            <div>
+              <dt>Router uptime</dt>
+              <dd id="network-uptime">—</dd>
+            </div>
+            <div>
+              <dt>WAN uptime</dt>
+              <dd id="wan-uptime">—</dd>
+            </div>
+          </dl>
+          <p class="message" id="network-message" role="status" hidden></p>
+          <p class="hint" id="network-updated"></p>
+
+          <h3 class="subhead">Connected devices</h3>
+          <p class="hint" id="client-summary">—</p>
+          <ul class="client-list" id="client-list"></ul>
+          <p class="hint">
+            No MAC addresses are shown. Device names and addresses stay on this
+            signed-in page.
+          </p>
+        </section>
+
+        <section class="card traffic-card" aria-labelledby="traffic-heading">
+          <header class="card-head">
+            <h2 id="traffic-heading">Traffic</h2>
+          </header>
+          <p class="hint" id="traffic-message">Waiting for the first traffic sample…</p>
+          <div class="traffic-scroll">
+            <table class="traffic-table">
+              <thead>
+                <tr>
+                  <th scope="col">Interface</th>
+                  <th scope="col">Down</th>
+                  <th scope="col">Up</th>
+                  <th scope="col" class="col-total">Total down</th>
+                  <th scope="col" class="col-total">Total up</th>
+                  <th scope="col"><span class="visually-hidden">Notes</span></th>
+                </tr>
+              </thead>
+              <tbody id="traffic-body"></tbody>
+            </table>
+          </div>
+          <p class="hint">
+            Rates are measured between refreshes. A counter reset shows “—” for
+            one interval instead of a negative rate.
+          </p>
+        </section>
+
         <section class="card" aria-labelledby="wifi-heading">
           <header class="card-head">
             <h2 id="wifi-heading">Wi-Fi</h2>
