@@ -1,4 +1,8 @@
-# SEOS V1 activation
+# SEOS activation
+
+**Current runtime: SEOS V2** (control plane `http://82.25.91.63:8788`, console `http://82.25.91.63:8042`). Wired with `npm run repo:wire:v2 -- mitchelldawkinsjr/dawkins-family-hub` from the SEOS repo; epics #1 and #8 carry `seos:managed`. V1 epic progression is off (`SEOS_EPIC_ENABLED=false`); the V1 notes below are kept for rollback.
+
+## SEOS V1 (inactive)
 Canonical v1 template copied; Self-hosted VPS runner `vps-dawkins-family-hub` (labels `self-hosted, dawkins-family-hub`, /opt/actions-runner-dawkins-family-hub). Epics #1 (V1, workstreams #2–#7) and #8 (V2, workstreams #9–#15) run in parallel: `SEOS_EPIC_HUB=1,8`. Add Cursor cloud agent access to this repository and configure secrets with authenticated gh CLI (never commit keys).
 ```sh
 R=mitchelldawkinsjr/dawkins-family-hub
