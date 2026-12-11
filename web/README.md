@@ -15,6 +15,8 @@ talks to `/api/*` on the same origin.
 | `api.js` | Same-origin API client; CSRF token in memory; no storage, no logging |
 | `network.js` | WS3 model: strict response validation, LAN/WAN/internet summary, per-interface traffic deltas with reset detection, session-gated monitor |
 | `network-view.js` | WS3 DOM renderer for the network and traffic cards (`textContent` only) |
+| `services.js` | WS4 model: strict WireGuard/AdGuard/Tailscale validation, conflict detection, session-gated status and explicit toggles |
+| `services-view.js` | WS4 DOM renderer for the remote-access and AdGuard cards (`textContent` only) |
 | `wifi-qr.js` | `WIFI:` payload escaping, dependency-free QR encoder (versions 1-10), SVG renderer |
 | `serve.mjs` | Local preview: static allowlist + the real WS1 app on loopback |
 
@@ -58,6 +60,22 @@ node tests/ws3-network/demo.mjs --check
 
 The demo injects in-memory `network.status` / `network.traffic` providers into
 the same preview harness. They are never enabled by `node web/serve.mjs`.
+
+To exercise the WS4 remote-access and AdGuard cards before the wiring stream
+implements the operations, run the WS4 fixture:
+
+```sh
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node tests/ws4-wireguard/demo.mjs
+
+# Sign in, read status, toggle WireGuard and AdGuard, select an exit node,
+# print the computed conflicts, then exit.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node tests/ws4-wireguard/demo.mjs --check
+```
+
+The fixture is a loopback-only, in-memory simulator. It is never enabled by
+`node web/serve.mjs` and never reads or writes a router.
 
 ## WS3 — network status and traffic
 
@@ -137,6 +155,132 @@ Rules the client relies on:
    dropped; unknown traffic interfaces are ignored; non-integer counters reject
    the snapshot. All text is written with `textContent`.
 
+## WS4 — WireGuard, AdGuard Home and Tailscale
+
+Remote access is **off by default**. The dashboard only displays firmware state
+and only changes it after an explicit click. Nothing is enabled on load; the
+page never supplies configuration, keys, tokens or endpoints.
+
+### Integration contract (owned by the wiring stream)
+
+```
+POST /api/operations/wireguard.status        (session + x-csrf-token required)
+200 { "operation": "wireguard.status",
+      "result": {
+        "available": true,
+        "enabled": false,
+        "manageable": true,
+        "interface": "wg0",
+        "observedAt": "2026-12-11T20:00:00.000Z",
+        "peers": [
+          { "name": "phone", "latestHandshakeSeconds": 45,
+            "rxBytes": 1024, "txBytes": 2048,
+            "allowedIps": ["203.0.113.9/32"] }
+        ]
+      } }
+
+POST /api/operations/wireguard.enable        (session + x-csrf-token required)
+POST /api/operations/wireguard.disable       (session + x-csrf-token required)
+200 { "operation": "wireguard.enable", "result": { "applied": true } }
+
+POST /api/operations/adguard.status          (session + x-csrf-token required)
+200 { "operation": "adguard.status",
+      "result": {
+        "available": true, "running": true, "protectionEnabled": true,
+        "manageable": true, "totalQueries": 12000, "blockedQueries": 3456,
+        "upstreamCount": 2, "version": "0.107.52",
+        "observedAt": "2026-12-11T20:00:00.000Z" } }
+
+POST /api/operations/adguard.protection.enable
+POST /api/operations/adguard.protection.disable
+200 { "operation": "adguard.protection.disable", "result": { "applied": true } }
+
+POST /api/operations/tailscale.status        (session + x-csrf-token required)
+200 { "operation": "tailscale.status",
+      "result": {
+        "available": true, "running": true, "authenticated": true,
+        "backendState": "Running", "ipv4": "100.101.102.103",
+        "exitNode": null,
+        "exitNodes": [
+          { "key": "nAbCd1234", "name": "home-server", "location": "Office" }
+        ],
+        "observedAt": "2026-12-11T20:00:00.000Z" } }
+
+POST /api/operations/tailscale.exit.select   body: { "nodeKey": "nAbCd1234" }
+POST /api/operations/tailscale.exit.clear    body: {}
+200 { "operation": "tailscale.exit.select",
+      "result": { "applied": true } }
+```
+
+Rules the client relies on:
+
+- `available: false` is a supported answer for "this firmware does not expose
+  the service". It is rendered as unavailable, never as "off".
+- `manageable: false` disables the toggle. The client never guesses an
+  interface or service name.
+- WireGuard peer rows are optional. `allowedIps` are CIDRs; the client detects
+  full-tunnel (`0.0.0.0/0`, `::/0`) and private-route peers locally for
+  warnings. Peer public keys, endpoints, private keys and preshared keys must
+  **not** be returned.
+- AdGuard `manageable` means **DNS filtering** can be toggled. The operation
+  must never stop the DNS listener or DHCP integration: family devices must
+  keep resolving names on the LAN. If the verified firmware only supports a
+  whole-service stop/start, the wiring stream must report the capability as
+  unsupported instead of shipping it.
+- Tailscale `ipv4` must be a CGNAT address in `100.64.0.0/10` when
+  `authenticated` is true; anything else is refused as substituted evidence.
+  `exitNodes[].key` is a bounded alphanumeric identifier (1-64 characters).
+  **Exit-node contract (decision):** every operation id is fixed. Exit-node
+  selection is the single id `tailscale.exit.select` with a schema-checked body
+  of exactly `{ "nodeKey": "<1-64 alphanumerics>" }`; any other shape (extra
+  fields, wrong type, bad characters) is refused with `400 invalid_body`
+  before any provider runs. There is no dynamic or prefix-matched operation id,
+  so the allowlist stays an exact-id map. The client sends a key only if it
+  appeared in the latest verified status. The wiring stream must let this one
+  operation declare a body schema in `server/operations.js` (the dispatcher
+  currently drops bodies for all operations; every other operation keeps
+  ignoring them) and the adapter must re-verify the key against a **fresh
+  status probe** before applying it, failing closed if it is no longer an
+  offered exit node. Never forward the key unchecked. The preview server
+  (`web/serve.mjs`) implements exactly this.
+- No authentication tokens, API keys, auth URLs, private keys, preshared keys or
+  peer endpoints. The UI never displays a Tailscale login URL.
+- Every operation takes no request body. The body is framed, size-checked, and
+  ignored. `nodeKey` is the only path parameter and is pattern-checked before
+  any provider runs.
+- Add a capability entry per operation, so the fresh WS1 probe gates it. An
+  unsupported operation returns `409 capability_unsupported`; unknown firmware
+  interfaces must fail closed.
+
+### Behaviour
+
+1. **Session-gated.** `createServiceMonitor` reads the dashboard's
+   server-confirmed phase. Signed out, every read and toggle returns
+   `authentication_required` without calling the API.
+2. **Explicit and confirmed.** Toggles use fixed `enable`/`disable` operations.
+   After a mutation the monitor re-reads the status and reports the change only
+   when the fresh reading agrees. A failed confirmation is surfaced; the old
+   reading is never flipped optimistically.
+3. **Safe conflict detection.** An active Tailscale exit node and an enabled
+   WireGuard interface conflict: enabling WireGuard is refused, and selecting
+   an exit node while WireGuard is on is refused, both **before** a provider is
+   called. Disabling either path is always allowed. Dual remote access and
+   private/full-tunnel WireGuard routes are shown as warnings.
+4. **LAN preserved.** AdGuard toggles filtering only. WireGuard/exit-node
+   warnings explain that family LAN traffic stays local. No action changes the
+   LAN firewall, DHCP, SMB or DLNA.
+5. **Bounded and text-only.** At most 32 peers and 32 exit nodes are rendered.
+   Every value is written with `textContent`; malformed evidence is discarded.
+
+### Hardware acceptance (owner-gated)
+
+Capture the probes in `docs/FIRMWARE-PROBES.md` (WireGuard, AdGuard Home,
+Tailscale) before promoting a live adapter. In particular, verify that AdGuard
+filtering can be toggled without stopping LAN DNS, and that
+`tailscale status --json` yields a stable node identifier suitable for the
+allowlisted operation id. Confirm OEM administration and LAN media still work
+after every toggle.
+
 ## Security invariants
 
 1. **No public QR.** The dashboard starts signed out. `/api/session` must return
@@ -166,6 +310,11 @@ Rules the client relies on:
    as text or attributes. Nothing is uploaded.
 7. **LAN only.** `serve.mjs` refuses any bind other than loopback. The WS1 app
    keeps its own socket-peer LAN guard for every request.
+8. **No remote-access secrets.** WS4 state carries only status fields. API
+   tokens, Tailscale auth tokens and auth URLs, WireGuard private/preshared keys
+   and peer endpoints are dropped during validation and never rendered. Remote
+   access is only changed by an explicit toggle, and an exit node plus WireGuard
+   is refused rather than silently combined.
 
 ## Integration contract (owned by the wiring stream)
 
@@ -196,15 +345,17 @@ Requirements:
   echoed to the page.
 
 Static serving: mount `index.html`, `styles.css`, `app.js`, `api.js`,
-`dashboard.js`, `network.js`, `network-view.js`, and `wifi-qr.js` on the same
-origin as `/api/*`. Do not serve `serve.mjs` or anything outside that list. Keep
-the `no-store` and CSP headers from `web/serve.mjs`.
+`dashboard.js`, `network.js`, `network-view.js`, `services.js`,
+`services-view.js`, and `wifi-qr.js` on the same origin as `/api/*`. Do not
+serve `serve.mjs` or anything outside that list. Keep the `no-store` and CSP
+headers from `web/serve.mjs`.
 
 ## Tests
 
 ```sh
 node --test tests/ws2-mobile/*.test.js
 node --test tests/ws3-network/*.test.js
+node --test tests/ws4-wireguard/*.test.js
 npm test
 npm run build
 ```
@@ -225,6 +376,11 @@ Coverage:
   deltas, counter resets, reboot detection, per-interface independence, and
   unauth/missing-CSRF refusals that assert the network provider was never
   called;
+- WS4 status validation for all three services, token/key stripping, CGNAT
+  checks, bounded peers/exit nodes, explicit confirmed toggles, exit-node
+  selection from verified evidence only, conflict enforcement, and real-HTTP
+  refusals (no session, stale cookie, missing/wrong CSRF, wrong method, bad node
+  key, malformed/oversized body) that assert the provider was never called;
 - static checks: no storage, logging, eval, remote origins, or inline scripts.
 
 QR output was also cross-checked against `qrcode@1.5.3`: forced masks 0-7
