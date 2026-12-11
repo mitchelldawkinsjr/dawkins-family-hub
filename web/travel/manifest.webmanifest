@@ -1,0 +1,11 @@
+{
+  "name": "Dawkins Travel Companion",
+  "short_name": "DFH Travel",
+  "description": "Offline-first family trip journal for the Dawkins family hub. Requires the family's trusted HTTPS origin.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

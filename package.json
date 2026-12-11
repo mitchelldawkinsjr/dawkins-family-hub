@@ -6,7 +6,9 @@
     "agent:compose": "node scripts/compose-context.mjs",
     "agent:compose:check": "node scripts/compose-context.mjs --check",
     "test": "node --test",
-    "build": "node scripts/compose-context.mjs --check"
+    "build": "node scripts/compose-context.mjs --check",
+    "travel:demo": "node server/travel/cli.mjs",
+    "travel:preflight": "node server/travel/preflight.mjs"
   },
   "dependencies": {
     "@cursor/sdk": "^1.0.18"

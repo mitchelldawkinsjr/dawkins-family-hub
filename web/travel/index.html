@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawkins Travel Companion</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Dawkins Travel Companion</h1>
+    <p id="net-status"></p>
+    <p id="sync-status"></p>
+  </header>
+
+  <p id="offline-note" hidden></p>
+
+  <section id="enroll-section" hidden>
+    <h2>Enroll this device</h2>
+    <form id="enroll-form">
+      <label>Enrollment code <input id="enroll-code" autocomplete="off" placeholder="TRV-XXXX-XXXX"></label>
+      <label>Device name <input id="device-name" autocomplete="off" placeholder="e.g. Dad's iPhone"></label>
+      <button type="submit">Enroll</button>
+    </form>
+    <p id="enroll-error"></p>
+  </section>
+
+  <section id="passcode-section" hidden>
+    <h2>Sign in</h2>
+    <p>Offline the app shows cached trips; signing in enables syncing.</p>
+    <form id="passcode-form">
+      <label>Family passcode <input id="passcode-input" type="password" autocomplete="off"></label>
+      <button type="submit">Sign in</button>
+    </form>
+    <p id="session-status"></p>
+  </section>
+
+  <section id="trips-section" hidden>
+    <h2>Trips</h2>
+    <div id="trips"></div>
+  </section>
+
+  <section id="compose-section" hidden>
+    <h2>Add journal entry</h2>
+    <form id="entry-form">
+      <select id="entry-trip"></select>
+      <textarea id="entry-text" placeholder="What happened today?"></textarea>
+      <button type="submit">Save entry</button>
+    </form>
+    <p id="entry-note"></p>
+
+    <h2>New trip <small>(parent devices)</small></h2>
+    <form id="trip-form">
+      <input id="trip-title" placeholder="Trip title">
+      <input id="trip-destination" placeholder="Destination">
+      <input id="trip-start" placeholder="YYYY-MM-DD">
+      <button type="submit">Create trip</button>
+    </form>
+    <p id="trip-note"></p>
+  </section>
+</body>
+</html>
