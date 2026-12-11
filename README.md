@@ -18,10 +18,29 @@ contract, and an isolated HTTP service skeleton with:
 
 See:
 
+- [docs/README.md](docs/README.md) — shared index of docs, routes, config and
+  M1 test suites
 - [docs/SPEC.md](docs/SPEC.md) — product specification
 - [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) — assets, trust boundaries, threats
 - [docs/FIRMWARE-PROBES.md](docs/FIRMWARE-PROBES.md) — read-only hardware probes
 - [docs/WS1-SERVICE.md](docs/WS1-SERVICE.md) — API, configuration, and demo
+
+## M1 — dashboard and services
+
+The M1 browser streams build on the WS1 pipeline without changing its bind
+defaults, allowlist, credentials, or the existing test/build entry points:
+
+- WS2 — mobile dashboard, Wi-Fi status, authenticated credential reveal and a
+  locally generated Wi-Fi QR ([web/README.md](web/README.md));
+- WS3 — LAN/WAN/internet status, clients and per-interface traffic deltas;
+- WS4 — WireGuard, AdGuard Home and Tailscale status/toggles with conflict
+  detection.
+
+Each stream adds its suite under `tests/` and runs through the existing
+`npm test` command. The allowlisted server operations for these cards are the
+WS6 wiring stream; until then the preview providers are test-only and the real
+service fails closed. The file, route, configuration and migration map is in
+[docs/README.md](docs/README.md).
 
 ## Travel companion (V2 WS1)
 
