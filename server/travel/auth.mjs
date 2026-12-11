@@ -181,6 +181,7 @@ export function createAuth({
     exportState,
     restoreState,
     deviceCount: () => devices.size,
+    hasDevice: (id) => devices.has(id),
   };
 }
 

@@ -87,8 +87,11 @@ export function validateOrigin(origin, { bind }) {
   return `${url.protocol}//${url.host}`;
 }
 
+// Enforced floor; the lockout in app.mjs is the main brute-force defence.
+export const MIN_PASSCODE_LENGTH = 12;
+
 export function validatePasscode(name, passcode) {
-  if (typeof passcode !== "string" || passcode.length < 6 || passcode.length > 128) {
+  if (typeof passcode !== "string" || passcode.length < MIN_PASSCODE_LENGTH || passcode.length > 128) {
     throw new ConfigError("passcode_invalid", name);
   }
   return passcode;
@@ -103,6 +106,8 @@ function validateLimits(limits) {
   }
   return merged;
 }
+
+const posInt = (v, d) => (Number.isInteger(v) && v > 0 ? v : d);
 
 export function validateConfig(raw) {
   const cfg = raw ?? {};
@@ -151,6 +156,11 @@ export function validateConfig(raw) {
     enrollTtlMs: Number.isInteger(cfg.enrollTtlMs) && cfg.enrollTtlMs > 0 ? cfg.enrollTtlMs : 15 * 60 * 1000,
     bootstrapTtlMs: Number.isInteger(cfg.bootstrapTtlMs) && cfg.bootstrapTtlMs > 0 ? cfg.bootstrapTtlMs : 24 * 60 * 60 * 1000,
     now: typeof cfg.now === "function" ? cfg.now : Date.now,
+    attempts: {
+      perDevice: posInt(cfg.attempts?.perDevice, 5),
+      perSource: posInt(cfg.attempts?.perSource, 20),
+      windowMs: posInt(cfg.attempts?.windowMs, 15 * 60 * 1000),
+    },
     persist: cfg.persist !== false,
   };
 }

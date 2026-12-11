@@ -85,6 +85,7 @@ test("full config validation rejects missing pieces (fail closed)", () => {
   assert.throws(() => validateConfig({ ...baseConfig, bind: "0.0.0.0" }), ConfigError);
   assert.throws(() => validateConfig({ ...baseConfig, origin: "http://0.0.0.0:8788" }), ConfigError);
   assert.throws(() => validateConfig({ ...baseConfig, parentPasscode: "123" }), (e) => e.reason === "passcode_invalid");
+  assert.throws(() => validateConfig({ ...baseConfig, kidPasscode: "elevenchars" }), (e) => e.reason === "passcode_invalid"); // 11 < 12 minimum
   assert.throws(() => validateConfig({ ...baseConfig, bootstrapEnrollCode: "nope" }), ConfigError);
   assert.throws(() => validateConfig({ ...baseConfig, port: 70000 }), ConfigError);
   assert.throws(() => validateConfig({ ...baseConfig, limits: { maxPushBatch: -1 } }), (e) => e.reason === "limits_invalid");

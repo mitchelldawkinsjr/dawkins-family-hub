@@ -17,6 +17,7 @@ import { SCHEMA_VERSION } from "../../web/travel/lib/core.js";
 import { ConfigError, validateConfig } from "./config.mjs";
 import { createAuth } from "./auth.mjs";
 import { createFamilyStore } from "./store.mjs";
+import { createAttemptLimiter } from "../rate-limit.js";
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // covers a full push batch (50 x 16 KiB)
 
@@ -119,6 +120,25 @@ export function createTravelServer(rawConfig) {
     limits: config.limits,
   });
 
+  // Failed-attempt lockout (429). Per-device stops guessing a known device ID's
+  // passcode (child pulls expose parent device IDs via updatedBy); per-source
+  // stops spraying across devices/codes. Sources are socket peers only.
+  // shortcut: in-memory, resets on restart, and peers behind one reverse proxy
+  // share a source key; upgrade if the proxy needs per-client keys.
+  const attempts = config.attempts;
+  const deviceLimiter = createAttemptLimiter({ maxAttempts: attempts.perDevice, windowMs: attempts.windowMs, now: config.now });
+  const sourceLimiter = createAttemptLimiter({ maxAttempts: attempts.perSource, windowMs: attempts.windowMs, now: config.now });
+
+  function throttled(res, deviceKey, source) {
+    if (sourceLimiter.isBlocked(source) || (deviceKey && deviceLimiter.isBlocked(deviceKey))) {
+      const retryAfterSeconds = Math.ceil(attempts.windowMs / 1000);
+      res.setHeader("Retry-After", String(retryAfterSeconds));
+      sendJson(res, 429, { error: "too_many_attempts", retryAfterSeconds });
+      return true;
+    }
+    return false;
+  }
+
   const persistFile = config.persist ? join(config.dataDir, "family.json") : null;
 
   // Single writer for family.json: one atomic snapshot of auth + records.
@@ -176,8 +196,11 @@ export function createTravelServer(rawConfig) {
   // --- handlers -------------------------------------------------------------
 
   async function handleEnroll(req, res, body) {
+    const source = req.socket.remoteAddress ?? "unknown";
+    if (throttled(res, null, source)) return;
     const result = auth.consumeEnrollCode(body.code, body.deviceName);
     if (!result.ok) {
+      sourceLimiter.recordFailure(source);
       sendJson(res, 403, { error: result.reason });
       return;
     }
@@ -186,11 +209,19 @@ export function createTravelServer(rawConfig) {
   }
 
   async function handleSession(req, res, body) {
+    const source = req.socket.remoteAddress ?? "unknown";
+    // Unknown device IDs share one bucket so they cannot grow the map unbounded.
+    const key = typeof body.deviceId === "string" && auth.hasDevice(body.deviceId) ? `dev:${body.deviceId}` : "dev:unknown";
+    // Checked BEFORE authenticate: a locked device never reaches the passcode compare.
+    if (throttled(res, key, source)) return;
     const result = auth.authenticate({ deviceId: body.deviceId, passcode: body.passcode });
     if (!result.ok) {
+      deviceLimiter.recordFailure(key);
+      sourceLimiter.recordFailure(source);
       sendJson(res, 403, { error: result.reason });
       return;
     }
+    deviceLimiter.reset(key);
     sendJson(res, 200, {
       sessionToken: result.session.token,
       role: result.session.role,

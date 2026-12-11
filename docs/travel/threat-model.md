@@ -76,13 +76,19 @@ unreachable.
 | T15 | Conflict/clock manipulation loses data | Version-first deterministic merge; clock is only a tiebreaker; loser gets authoritative record; tombstones cannot be resurrected by stale versions | `core.test.mjs`, `server-sync.test.mjs` |
 | T16 | Self-signed/plain HTTP origin pretends to be an offline PWA | App checks `isSecureContext`; config refuses LAN HTTP; deployment docs require trusted HTTPS or native wrapper; cold-start test asserts no worker registration on insecure origin | `config-bind.test.mjs`, `offline-cold-start.test.mjs` |
 | T17 | Malicious file/path traversal in static serving | Exact file allowlist, no directory listing, encoded traversal tests return 404; `nosniff` | `server-surface.test.mjs` |
+| T19 | Passcode brute force / child escalation (child pulls expose parent device IDs via `updatedBy`) | Per-device and per-source failed-attempt lockout (429) on `/session` and `/enroll`, checked before the passcode compare; 12-char minimum passcode | `server-auth.test.mjs` (lockout) |
 | T18 | Unbounded in-memory enrollment-code growth | Expired codes pruned; used-but-unexpired codes bounded by TTL; codes hashed | `server/travel/auth.mjs`, `server-auth.test.mjs` |
 
 ## Residual risks (accepted, documented)
 
-- **No per-IP rate limiting in the reference service.** Enrollment codes and
-  passcodes are high entropy and LAN-only; an owner-managed reverse proxy may
-  add rate limits. A future service implementation should include them.
+- **Lockout is in-memory and coarse.** `/session` and `/enroll` lock out
+  after 5 failed passcodes per device or 20 failures per socket peer in 15
+  minutes (HTTP 429), checked before the passcode compare. Limits reset on
+  restart, and peers behind one reverse proxy share a source key. A child can
+  lock a parent device out of sign-in for the window by spamming its ID
+  (availability traded for confidentiality). Passcodes must be at least 12
+  characters (`MIN_PASSCODE_LENGTH`); length is the only entropy rule
+  enforced, so owners should pick random passphrases.
 - **localStorage is readable by any script running on the trusted origin.**
   CSP, no inline script, `textContent` rendering and a dependency-free shell
   reduce this; a fully compromised trusted origin is outside this model.
