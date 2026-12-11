@@ -272,6 +272,136 @@ summary:focus-visible {
   color: var(--accent);
 }
 
+.badge-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.badge-muted {
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  color: var(--ink-soft);
+}
+
+.network-headline {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.network-headline + .hint {
+  margin-top: 2px;
+}
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 14px 0 16px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.subhead {
+  margin: 20px 0 4px;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+}
+
+.client-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.client-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.client-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.client-meta {
+  flex-shrink: 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.traffic-scroll {
+  margin-top: 12px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.traffic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.traffic-table th,
+.traffic-table td {
+  padding: 9px 10px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.traffic-table thead th {
+  border-top: 0;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.traffic-table th:first-child,
+.traffic-table td:first-child {
+  text-align: left;
+  font-weight: 650;
+}
+
+.traffic-table .col-note {
+  color: var(--danger);
+  font-size: 0.76rem;
+}
+
+.traffic-row.is-reset td {
+  color: var(--ink-soft);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -459,7 +589,9 @@ summary:focus-visible {
   }
 
   #dashboard-view > .page-title,
-  #dashboard-view > .share-card {
+  #dashboard-view > .share-card,
+  #dashboard-view > .network-card,
+  #dashboard-view > .traffic-card {
     grid-column: 1 / -1;
   }
 

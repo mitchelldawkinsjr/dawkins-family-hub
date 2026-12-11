@@ -13,6 +13,8 @@ talks to `/api/*` on the same origin.
 | `app.js` | DOM wiring only; every security decision lives in `dashboard.js` |
 | `dashboard.js` | Session-gated state machine, credential validation, QR authorization, secret clearing |
 | `api.js` | Same-origin API client; CSRF token in memory; no storage, no logging |
+| `network.js` | WS3 model: strict response validation, LAN/WAN/internet summary, per-interface traffic deltas with reset detection, session-gated monitor |
+| `network-view.js` | WS3 DOM renderer for the network and traffic cards (`textContent` only) |
 | `wifi-qr.js` | `WIFI:` payload escaping, dependency-free QR encoder (versions 1-10), SVG renderer |
 | `serve.mjs` | Local preview: static allowlist + the real WS1 app on loopback |
 
@@ -41,6 +43,99 @@ node tests/ws2-mobile/demo.mjs
 
 The fixture is only enabled by that explicit injection. `node web/serve.mjs`
 never exposes a credential operation.
+
+To exercise the WS3 network and traffic cards before the wiring stream
+implements the operations, run the network demo fixture:
+
+```sh
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node tests/ws3-network/demo.mjs
+
+# Poll three times, print the computed deltas/resets, then exit.
+HUB_ADMIN_USER=admin HUB_ADMIN_PASSWORD='choose-a-local-password' \
+node tests/ws3-network/demo.mjs --check
+```
+
+The demo injects in-memory `network.status` / `network.traffic` providers into
+the same preview harness. They are never enabled by `node web/serve.mjs`.
+
+## WS3 — network status and traffic
+
+The browser never reads router state directly. Every reading is an allowlisted
+read operation through `api.runOperation`, so it carries the session cookie and
+`x-csrf-token` and is gated by the fresh capability probe.
+
+### Integration contract (owned by the wiring stream)
+
+```
+POST /api/operations/network.status      (session + x-csrf-token required)
+200 { "operation": "network.status",
+      "result": {
+        "observedAt": "2026-12-11T20:00:00.000Z",
+        "uptimeSeconds": 3600,
+        "lan": { "status": "up", "ipv4": "192.168.8.1",
+                 "netmask": "255.255.255.0",
+                 "dhcpEnabled": true, "dhcpLeases": 4 },
+        "wan": { "status": "up", "ipv4": "203.0.113.7",
+                 "protocol": "dhcp", "uptimeSeconds": 3500 },
+        "internet": { "status": "online", "latencyMs": 18,
+                      "checkedAt": "2026-12-11T20:00:00.000Z" },
+        "clients": {
+          "dhcp": [ { "hostname": "kid-tablet", "ipv4": "192.168.8.112",
+                      "interface": "wlan", "leaseSeconds": 4300 } ],
+          "wireless": [ { "hostname": "tv", "ipv4": "192.168.8.120",
+                          "band": "5GHz", "signalDbm": -52,
+                          "connectedSeconds": 900 } ]
+        }
+      } }
+
+POST /api/operations/network.traffic     (session + x-csrf-token required)
+200 { "operation": "network.traffic",
+      "result": {
+        "observedAt": "2026-12-11T20:00:00.000Z",
+        "uptimeSeconds": 3600,
+        "interfaces": [
+          { "id": "wan",  "rxBytes": 123456, "txBytes": 98765 },
+          { "id": "lan",  "rxBytes": 654321, "txBytes": 123456 },
+          { "id": "wlan", "rxBytes": 111111, "txBytes": 222222 }
+        ]
+      } }
+```
+
+Rules the client relies on:
+
+- `lan.status` / `wan.status` are `"up" | "down"`; `internet.status` is
+  `"online" | "offline" | "unknown"`. Internet reachability must be measured
+  independently of LAN/WAN link state.
+- Counters are non-negative safe integers. Interfaces are identified by
+  `wan`, `lan`, `wlan`, or `guest`; the client labels them itself.
+- No MAC addresses, credentials, or tokens. Client hostnames/IPs are shown only
+  inside the authenticated page and never logged.
+- Operations take no request arguments. The server ignores the body.
+- Until the operations and capability entries exist in `server/operations.js`
+  (wiring stream), the real preview returns `404 operation_not_found`; the card
+  says "not available on this firmware" and the Router/Wi-Fi cards keep working.
+
+### Behaviour
+
+1. **Session-gated.** `createNetworkMonitor` returns `authentication_required`
+   without calling the API unless the dashboard's server-confirmed phase is
+   `ready`. A stale poll timer cannot produce an unauthenticated request.
+2. **Fail closed.** `401`, missing/invalid CSRF, unknown operation, unsupported
+   capability, probe failure, and malformed responses are normalized. The
+   network card degrades to "unavailable"; a previously good reading is kept
+   and marked stale rather than replaced with unverified data.
+3. **Internet offline is not LAN offline.** The headline and detail distinguish
+   "family network is down" (LAN down) from "internet is offline" (LAN up,
+   local media still working) and "no internet link detected" (WAN down).
+4. **Traffic deltas.** Each sample computes rx/tx deltas per interface from the
+   previous sample. A decreasing counter, a decreasing uptime (reboot), or a
+   backwards clock marks a reset: the interval shows `—` instead of a negative
+   rate, the reset count increments, and the new sample becomes the baseline.
+   Interfaces are independent, so a WAN reset does not disturb LAN/Wi-Fi.
+5. **Bounded rendering.** At most 64 clients are rendered; malformed leases are
+   dropped; unknown traffic interfaces are ignored; non-integer counters reject
+   the snapshot. All text is written with `textContent`.
 
 ## Security invariants
 
@@ -101,14 +196,15 @@ Requirements:
   echoed to the page.
 
 Static serving: mount `index.html`, `styles.css`, `app.js`, `api.js`,
-`dashboard.js`, and `wifi-qr.js` on the same origin as `/api/*`. Do not serve
-`serve.mjs` or anything outside that list. Keep the `no-store` and CSP headers
-from `web/serve.mjs`.
+`dashboard.js`, `network.js`, `network-view.js`, and `wifi-qr.js` on the same
+origin as `/api/*`. Do not serve `serve.mjs` or anything outside that list. Keep
+the `no-store` and CSP headers from `web/serve.mjs`.
 
 ## Tests
 
 ```sh
 node --test tests/ws2-mobile/*.test.js
+node --test tests/ws3-network/*.test.js
 npm test
 npm run build
 ```
@@ -124,6 +220,11 @@ Coverage:
 - real HTTP entry point: preview static allowlist and traversal refusals, live
   WS1 status calls, credential `404` fail-closed with no adapter call, and an
   end-to-end reveal + QR against the contract fixture;
+- WS3 status validation, LAN/WAN/internet distinction (internet offline with
+  LAN up), client bounds, attempted substituted/malformed evidence, traffic
+  deltas, counter resets, reboot detection, per-interface independence, and
+  unauth/missing-CSRF refusals that assert the network provider was never
+  called;
 - static checks: no storage, logging, eval, remote origins, or inline scripts.
 
 QR output was also cross-checked against `qrcode@1.5.3`: forced masks 0-7

@@ -1,17 +1,21 @@
 /**
- * Browser wiring for the WS2 dashboard.
+ * Browser wiring for the dashboard (WS2 + WS3).
  *
  * This file touches the DOM only. Every security decision (session checks,
  * credential validation, QR authorization, secret clearing) lives in
  * `dashboard.js` and is covered by tests. Secrets are written with
  * `textContent`; the QR SVG is generated locally from numeric module data.
+ * Network reads are delegated to `network.js` and rendered by `network-view.js`.
  */
 
 import { createApiClient } from "./api.js";
 import { createDashboard } from "./dashboard.js";
+import { createNetworkMonitor } from "./network.js";
+import { createNetworkView } from "./network-view.js";
 import { qrToSvg } from "./wifi-qr.js";
 
 const SECRET_VISIBLE_MS = 60_000;
+const NETWORK_POLL_MS = 5_000;
 
 const MESSAGES = Object.freeze({
   authentication_required: {
@@ -113,10 +117,19 @@ const elements = {
   secretValue: byId("secret-value"),
   qrOutput: byId("qr-output"),
   printQr: byId("print-qr"),
+  networkRefresh: byId("network-refresh"),
 };
 
-const dashboard = createDashboard({ api: createApiClient() });
+const api = createApiClient();
+const dashboard = createDashboard({ api });
+const networkMonitor = createNetworkMonitor({
+  api,
+  isSignedIn: () => dashboard.getState().phase === "ready",
+});
+const networkView = createNetworkView({ document });
 let hideTimer = null;
+let networkTimer = null;
+let networkPolling = false;
 let pending = false;
 
 function messageFor(code) {
@@ -174,9 +187,63 @@ function startHideTimer() {
   }, SECRET_VISIBLE_MS);
 }
 
+function stopNetworkTimer() {
+  if (networkTimer !== null) {
+    clearInterval(networkTimer);
+    networkTimer = null;
+  }
+}
+
+async function pollNetwork() {
+  if (networkPolling) return;
+  if (dashboard.getState().phase !== "ready") {
+    stopNetworkTimer();
+    return;
+  }
+
+  networkPolling = true;
+  let result;
+  try {
+    result = await networkMonitor.refresh();
+  } catch {
+    result = { ok: false, code: "network_error" };
+  } finally {
+    networkPolling = false;
+  }
+
+  if (dashboard.getState().phase !== "ready") {
+    stopNetworkTimer();
+    render();
+    return;
+  }
+
+  render();
+
+  if (!result.ok && result.code === "authentication_required") {
+    // The network read found the session gone. Let the dashboard confirm and
+    // clear its own state, then show the sign-in card.
+    stopNetworkTimer();
+    await dashboard.resume();
+    render();
+  }
+}
+
+function startNetworkPolling() {
+  stopNetworkTimer();
+  if (dashboard.getState().phase !== "ready") return;
+  void pollNetwork();
+  networkTimer = setInterval(() => {
+    if (document.hidden) return;
+    void pollNetwork();
+  }, NETWORK_POLL_MS);
+}
+
 function render() {
   const state = dashboard.getState();
   const signedIn = state.phase === "ready";
+
+  if (!signedIn) networkMonitor.reset();
+  networkView.render(networkMonitor.getState());
 
   elements.loginView.hidden = signedIn;
   elements.dashboardView.hidden = !signedIn;
@@ -252,6 +319,7 @@ async function refreshAfterAuth() {
   render();
   if (dashboard.getState().phase === "ready") {
     elements.dashboardHeading.focus();
+    startNetworkPolling();
   }
 }
 
@@ -281,11 +349,17 @@ elements.loginForm.addEventListener("submit", async (event) => {
 
 elements.signOut.addEventListener("click", async () => {
   stopHideTimer();
+  stopNetworkTimer();
   pending = true;
   await dashboard.signOut();
+  networkMonitor.reset();
   pending = false;
   render();
   elements.loginUsername.focus();
+});
+
+elements.networkRefresh.addEventListener("click", () => {
+  void pollNetwork();
 });
 
 elements.reveal.addEventListener("click", async () => {
@@ -358,15 +432,22 @@ elements.printQr.addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopHideTimer();
+    stopNetworkTimer();
     dashboard.clearSecret();
     render();
+  } else if (dashboard.getState().phase === "ready") {
+    startNetworkPolling();
   }
 });
 
 window.addEventListener("pagehide", () => {
   stopHideTimer();
+  stopNetworkTimer();
   dashboard.clearSecret();
 });
 
 render();
-dashboard.resume().then(() => render());
+dashboard.resume().then(() => {
+  render();
+  if (dashboard.getState().phase === "ready") startNetworkPolling();
+});
