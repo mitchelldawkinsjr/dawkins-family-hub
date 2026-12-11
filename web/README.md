@@ -2,7 +2,8 @@
 
 Vanilla HTML/CSS/JS, no build step, no runtime dependency, no CDN. The bundle is
 served from the router's LAN service alongside the WS1 API, so the browser
-talks to `/api/*` on the same origin.
+talks to `/api/*` on the same origin. The shared map of M1 files, routes,
+configuration and test suites is [../docs/README.md](../docs/README.md).
 
 ## What is here
 
