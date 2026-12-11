@@ -99,6 +99,8 @@ export function boot() {
   // Only one itinerary record is being edited at a time (the forms are on one
   // device). Creating a new record clears this; saving reuses the id/version.
   let editing = null;
+  // A one-sentence reason for "stormy" seas; null when nothing is wrong.
+  let problem = null;
 
   // Service worker registration is only possible in a secure context
   // (trusted HTTPS, or loopback during development). On plain LAN HTTP we
@@ -126,6 +128,7 @@ export function boot() {
   // A rejected write is permanent for this build (role, cap, schema or size).
   // Surface it instead of letting the optimistic local copy look synced.
   function reportSyncResult(result) {
+    problem = problemFrom(result);
     render();
     if (!result || !result.ok) {
       setSyncStatus(result && result.offline ? "Offline — change queued" : errorText(result));
@@ -368,8 +371,9 @@ export function boot() {
     const canEdit = sync.sessionRole() === "parent";
     setHidden("enroll-section", Boolean(deviceId));
     setHidden("passcode-section", !deviceId || sync.hasSession());
-    setHidden("trips-section", !deviceId);
-    setHidden("compose-section", !deviceId);
+    setHidden("views", !deviceId);
+    setHidden("tabbar", !deviceId);
+    setHidden("open-cabin", !canEdit);
     setHidden("trip-form", !canEdit);
     setHidden("itinerary-forms", !deviceId || !canEdit);
     setText("session-status", sessionStatusText());
@@ -443,6 +447,7 @@ export function boot() {
     if (queued > 0) setSyncStatus(`${queued} change(s) queued for sync`);
     else setSyncStatus(sync.hasSession() ? "All changes synced" : "");
     renderSyncMeta();
+    renderFamily(canEdit);
   }
 
   function buildRecord(type, fields, existing) {
@@ -468,7 +473,9 @@ export function boot() {
       reportSyncResult(result);
       return result;
     } catch (err) {
+      problem = errorText(err);
       setSyncStatus(errorText(err));
+      render();
       return { ok: false, reason: "sync_error" };
     }
   }
@@ -479,6 +486,7 @@ export function boot() {
       store.upsert(record);
       store.enqueue(record);
     } catch (err) {
+      problem = errorText(err);
       setText(noteId, errorText(err));
       render();
       return false;
@@ -540,9 +548,9 @@ export function boot() {
     setText("itinerary-note", "Editing a saved item — save to update.");
   }
 
-  async function deleteRecord(record) {
+  async function deleteRecord(record, noteId = "itinerary-note") {
     if (sync.sessionRole() !== "parent") {
-      setText("itinerary-note", "Only a parent device can delete itinerary items.");
+      setText(noteId, "Only a parent device can delete.");
       return;
     }
     if (editing && editing.record && editing.record.id === record.id) editing = null;
@@ -553,8 +561,8 @@ export function boot() {
       updatedBy: store.getDeviceId(),
       deleted: true,
     };
-    const saved = await saveOfflineFirst(tombstone, "itinerary-note");
-    if (saved) setText("itinerary-note", "Deleted — the tombstone syncs to every device.");
+    const saved = await saveOfflineFirst(tombstone, noteId);
+    if (saved) setText(noteId, "Deleted — the tombstone syncs to every device.");
   }
 
   // --- handlers -------------------------------------------------------------
@@ -578,6 +586,8 @@ export function boot() {
         setText("enroll-error", `Enrollment refused: ${result.reason}`);
         return;
       }
+      store.setDeviceName(deviceName);
+      fill("enroll-code", "");
     } catch {
       setText("enroll-error", "Enrollment needs the home network — try again when online.");
       return;
@@ -616,9 +626,10 @@ export function boot() {
       setText("entry-note", "Create a trip first.");
       return;
     }
-    const record = buildRecord("journal-entry", { tripId, text, at: Date.now() }, null);
+    const record = buildRecord("journal-entry", { tripId, text, who: myName(), at: Date.now() }, null);
     fill("entry-text", "");
     await saveOfflineFirst(record, "entry-note");
+    if (store.getRecord(record.id)) finishJob("💌 Postcard saved");
   });
 
   on("trip-form", "submit", async (event) => {
@@ -778,6 +789,508 @@ export function boot() {
     const saved = await saveOfflineFirst(record, "meeting-note");
     if (saved) setText("meeting-note", existing ? "Meeting point updated." : "Meeting point saved.");
   });
+
+
+  // --- family remote: sea chip, ship map, postcards, packing, cabin --------
+  // Everything below renders with createElement/textContent only.
+
+  const SHIP_PLACES = [
+    "Deck 19 · Waterslides",
+    "Deck 18 · Kids' & teens' clubs",
+    "Deck 16 · Sports",
+    "Deck 15 · Lido & pools",
+    "Home base · our cabin",
+    "Deck 7 · Promenade, casino, spa & Carousel Lounge",
+    "Deck 6 · Promenade dining & shops",
+    "Deck 5 · Lobby",
+  ];
+  const SHORE_PLACES = ["Port gate", "Beach", "Town", "Excursion", "Back on board"];
+  const FADE_AFTER_MS = 3 * 60 * 60 * 1000;
+  const PERSON_COLORS = 6;
+  const CODE_VISIBLE_MS = 2 * 60 * 1000;
+  const VIEWS = ["home", "map", "feed"];
+  let shoreMode = null; // null = follow today's itinerary day
+  let openSheetId = null;
+  let lastFocus = null;
+  let codeTimer = null;
+  let toastTimer = null;
+
+  function problemFrom(result) {
+    if (!result) return "Sync stopped unexpectedly.";
+    if (result.ok) {
+      if (Array.isArray(result.rejected) && result.rejected.length > 0) {
+        const reason = (result.rejected[0] && result.rejected[0].reason) || "invalid_record";
+        return `The hub refused ${result.rejected.length} change(s) (${reason}).`;
+      }
+      return null;
+    }
+    if (result.offline || ["needs_session", "needs_passcode", "session_expired"].includes(result.reason)) return null;
+    return errorText(result);
+  }
+
+  function myName() {
+    return store.getDeviceName() || "Me";
+  }
+
+  function localIsoDate(ms) {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function currentTrip() {
+    const trips = store.listRecords("trip");
+    trips.sort(
+      (a, b) => String(b.fields.startDate || "").localeCompare(String(a.fields.startDate || "")) || b.updatedAt - a.updatedAt
+    );
+    return trips[0] || null;
+  }
+
+  function dayNumber(trip, isoDate) {
+    if (!trip || !isValidCalendarDate(trip.fields.startDate) || !isValidCalendarDate(isoDate)) return null;
+    const n = Math.round((Date.parse(isoDate) - Date.parse(trip.fields.startDate)) / 86400000) + 1;
+    return n >= 1 ? n : null;
+  }
+
+  function portFor(trip, isoDate) {
+    if (!trip) return "";
+    const day = store.listRecords("itinerary-day", { tripId: trip.id }).find((d) => d.fields.date === isoDate);
+    return (day && day.fields.title) || "";
+  }
+
+  function people() {
+    const ids = new Set();
+    const me = store.getDeviceId();
+    if (me) ids.add(me);
+    for (const type of ["check-in", "journal-entry", "packing-item"]) {
+      for (const record of store.listRecords(type)) ids.add(record.updatedBy);
+    }
+    return [...ids].sort();
+  }
+
+  function personClass(deviceId, everyone) {
+    return `p${Math.max(0, everyone.indexOf(deviceId)) % PERSON_COLORS}`;
+  }
+
+  function nameFor(deviceId) {
+    if (deviceId === store.getDeviceId()) return myName();
+    let best = null;
+    for (const type of ["check-in", "journal-entry"]) {
+      for (const record of store.listRecords(type)) {
+        if (record.updatedBy === deviceId && record.fields.who && (!best || record.fields.at > best.fields.at)) best = record;
+      }
+    }
+    return best ? best.fields.who : "Family phone";
+  }
+
+  function ago(ms) {
+    const minutes = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours} hr${hours > 1 ? "s" : ""} ago`;
+    const days = Math.round(hours / 24);
+    return `${days} day${days > 1 ? "s" : ""} ago`;
+  }
+
+  function clockTime(ms) {
+    try {
+      return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+    } catch {
+      return "";
+    }
+  }
+
+  function latestCheckIns() {
+    const latest = new Map();
+    for (const record of store.listRecords("check-in")) {
+      const prev = latest.get(record.updatedBy);
+      if (!prev || record.fields.at > prev.fields.at) latest.set(record.updatedBy, record);
+    }
+    return [...latest.values()];
+  }
+
+  function makePin(record, everyone) {
+    const old = Date.now() - record.fields.at > FADE_AFTER_MS;
+    const pin = document.createElement("span");
+    pin.className = `pin ${personClass(record.updatedBy, everyone)}${old ? " old" : ""}`;
+    pin.textContent = `${nameFor(record.updatedBy)} · ${ago(record.fields.at)}`;
+    return pin;
+  }
+
+  function placeButton(label, latest, everyone) {
+    const button = document.createElement("button");
+    button.setAttribute("type", "button");
+    button.className = label.startsWith("Home base") ? "deck home-base" : "deck";
+    addText(button, "span", label, "deck-name");
+    const pins = document.createElement("span");
+    pins.className = "pins";
+    for (const record of latest) if (record.fields.place === label) pins.appendChild(makePin(record, everyone));
+    if (pins.children.length === 0) addText(pins, "span", "Tap to pin", "tap");
+    button.appendChild(pins);
+    button.addEventListener("click", () => checkIn(label));
+    return button;
+  }
+
+  function renderMap(trip, everyone) {
+    const latest = latestCheckIns();
+    const port = portFor(trip, localIsoDate(Date.now()));
+    const ashore = shoreMode === null ? Boolean(port) && !/sea/i.test(port) : shoreMode;
+    setHidden("ship-view", ashore);
+    setHidden("shore-view", !ashore);
+    const shipBtn = el("mode-ship");
+    const shoreBtn = el("mode-shore");
+    if (shipBtn) shipBtn.setAttribute("aria-pressed", String(!ashore));
+    if (shoreBtn) {
+      shoreBtn.setAttribute("aria-pressed", String(ashore));
+      shoreBtn.textContent = port && !/sea/i.test(port) ? `Ashore · ${port}` : "Ashore";
+    }
+    setText("port-name", port && !/sea/i.test(port) ? `In port: ${port}` : "In port");
+    for (const [id, places] of [
+      ["ship-decks", SHIP_PLACES],
+      ["shore-places", SHORE_PLACES],
+    ]) {
+      const box = el(id);
+      if (!box) continue;
+      box.replaceChildren();
+      for (const label of places) box.appendChild(placeButton(label, latest, everyone));
+    }
+    const loose = el("elsewhere-pins");
+    if (loose) {
+      loose.replaceChildren();
+      for (const record of latest) {
+        if (SHIP_PLACES.includes(record.fields.place) || SHORE_PLACES.includes(record.fields.place)) continue;
+        const pin = makePin(record, everyone);
+        pin.textContent = `${nameFor(record.updatedBy)} · ${record.fields.place} · ${ago(record.fields.at)}`;
+        loose.appendChild(pin);
+      }
+    }
+  }
+
+  function renderPostcards(everyone) {
+    const box = el("postcards");
+    if (!box) return;
+    box.replaceChildren();
+    const trips = new Map(store.listRecords("trip").map((trip) => [trip.id, trip]));
+    const items = [...store.listRecords("check-in"), ...store.listRecords("journal-entry")].sort(
+      (a, b) => b.fields.at - a.fields.at
+    );
+    if (items.length === 0) {
+      addText(box, "p", "No postcards yet. Drop a pin or tell today's story.", "empty");
+      return;
+    }
+    let currentDay = null;
+    for (const record of items) {
+      const date = localIsoDate(record.fields.at);
+      const trip = trips.get(record.fields.tripId) || null;
+      if (date !== currentDay) {
+        currentDay = date;
+        const n = dayNumber(trip, date);
+        const port = portFor(trip, date) || (trip && trip.fields.destination) || "";
+        const first = n ? `Day ${n}` : safeDateLabel(date);
+        addText(box, "h3", port ? `${first} · ${port}` : first, "day-head");
+      }
+      const card = document.createElement("article");
+      card.className = record.type === "check-in" ? "postcard" : "postcard story";
+      const head = document.createElement("p");
+      head.className = "pc-head";
+      const dot = document.createElement("span");
+      dot.className = `dot ${personClass(record.updatedBy, everyone)}`;
+      head.appendChild(dot);
+      const who = nameFor(record.updatedBy);
+      addText(head, "strong", record.type === "check-in" ? `${who} headed to ${record.fields.place}` : `${who}'s story`);
+      addText(head, "time", clockTime(record.fields.at));
+      card.appendChild(head);
+      if (record.type === "journal-entry") addText(card, "p", record.fields.text, "pc-body");
+      box.appendChild(card);
+    }
+  }
+
+  function renderPacking(trip, canEdit) {
+    const list = el("packing-list");
+    const items = trip ? store.listRecords("packing-item", { tripId: trip.id }) : [];
+    const packed = items.filter((item) => item.fields.packed).length;
+    setText("packing-hint", items.length ? `${packed} of ${items.length} packed` : "Nothing on the list yet");
+    if (!list) return;
+    list.replaceChildren();
+    if (!trip) {
+      addText(list, "li", "A parent needs to set up the trip first.", "empty");
+      return;
+    }
+    const me = store.getDeviceId();
+    for (const item of items) {
+      const li = document.createElement("li");
+      li.className = item.fields.packed ? "packed" : "";
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.setAttribute("type", "checkbox");
+      box.checked = item.fields.packed === true;
+      // Kids may only change items they added (the hub enforces this too).
+      box.disabled = !canEdit && item.updatedBy !== me;
+      box.addEventListener("change", () => {
+        const fields = { ...item.fields, packed: !item.fields.packed };
+        saveOfflineFirst(buildRecord("packing-item", fields, item), "packing-note");
+      });
+      label.appendChild(box);
+      addText(label, "span", item.fields.label);
+      li.appendChild(label);
+      if (canEdit) {
+        const remove = makeButton("Remove", () => deleteRecord(item, "packing-note"), item, "delete");
+        remove.className = "link-btn";
+        remove.setAttribute("aria-label", `Remove ${item.fields.label}`);
+        li.appendChild(remove);
+      }
+      list.appendChild(li);
+    }
+  }
+
+  function renderCabin(canEdit, everyone) {
+    const list = el("cabin-devices");
+    if (!list || !canEdit) return;
+    list.replaceChildren();
+    const me = store.getDeviceId();
+    for (const id of everyone) {
+      const li = document.createElement("li");
+      const dot = document.createElement("span");
+      dot.className = `dot ${personClass(id, everyone)}`;
+      li.appendChild(dot);
+      addText(li, "span", id === me ? `${nameFor(id)} (this phone)` : nameFor(id), "device-name");
+      if (id !== me) {
+        const remove = makeButton("Remove", () => removeDevice(id), null, null);
+        remove.className = "link-btn bad";
+        remove.setAttribute("aria-label", `Remove ${nameFor(id)}`);
+        li.appendChild(remove);
+      }
+      list.appendChild(li);
+    }
+  }
+
+  function renderSea() {
+    const s = scheduleState();
+    const enrolled = Boolean(store.getDeviceId());
+    let level = "calm";
+    let text;
+    if (!enrolled) text = "Not set up yet. Enter this phone's one-time code.";
+    else if (problem) {
+      level = "stormy";
+      text = problem;
+    } else if (s.queued > 0) {
+      level = "choppy";
+      text = `${s.queued} change${s.queued > 1 ? "s" : ""} waiting. They share when you're back near the cabin Wi-Fi.`;
+    } else if (!s.online) {
+      level = "choppy";
+      text = "Out of Wi-Fi range. Showing what this phone already has.";
+    } else if (!s.signedIn) {
+      level = "choppy";
+      text = "Not signed in. Enter the family passcode to share.";
+    } else if (s.stale) {
+      level = "choppy";
+      text = "Not synced lately. Tap the chip to sync.";
+    } else text = `Everything's shared. Last synced ${formatSyncedAt(s.last)}.`;
+    const word = { calm: "Calm", choppy: "Choppy", stormy: "Stormy" }[level];
+    const chip = el("sea-chip");
+    if (chip) {
+      chip.className = `sea-chip ${level}`;
+      chip.setAttribute("aria-label", `Sea conditions: ${word}`);
+    }
+    setText("sea-word", word);
+    setText("sea-note", text);
+  }
+
+  function renderFamily(canEdit) {
+    const trip = currentTrip();
+    const everyone = people();
+    const today = localIsoDate(Date.now());
+    const n = dayNumber(trip, today);
+    setText("trip-line", trip ? `${trip.fields.title}${n ? ` · Day ${n}` : ""}` : "No trip yet");
+    setText("me-badge", myName().slice(0, 1).toUpperCase());
+    const badge = el("me-badge");
+    if (badge) badge.className = `avatar ${personClass(store.getDeviceId(), everyone)}`;
+    const port = portFor(trip, today);
+    setText("story-hint", port && !/sea/i.test(port) ? `Add a ${port} moment` : "Add a moment from today");
+    setText(
+      "wifi-text",
+      canEdit
+        ? "Open Captain's cabin on the router's page and tap Show Wi-Fi QR. Print the door sheet so everyone can scan it."
+        : "Ask Mom or Dad to show the Wi-Fi QR. It stays on the parents' page so the password never sits on a screen."
+    );
+    renderSea();
+    renderMap(trip, everyone);
+    renderPostcards(everyone);
+    renderPacking(trip, canEdit);
+    renderCabin(canEdit, everyone);
+  }
+
+  function showToast(text) {
+    setText("toast", text);
+    setHidden("toast", false);
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => setHidden("toast", true), 3500);
+  }
+
+  function reducedMotion() {
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function markTab(name) {
+    for (const view of VIEWS) {
+      const tab = el(`tab-${view}`);
+      if (!tab) continue;
+      if (view === name) tab.setAttribute("aria-current", "page");
+      else if (typeof tab.removeAttribute === "function") tab.removeAttribute("aria-current");
+    }
+  }
+
+  function goView(name) {
+    const target = el(name);
+    if (target && typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest", inline: "start" });
+    }
+    markTab(name);
+  }
+
+  function hideCode() {
+    if (codeTimer) clearTimeout(codeTimer);
+    codeTimer = null;
+    setText("cabin-code", "");
+    setHidden("cabin-code", true);
+    setHidden("hide-code", true);
+  }
+
+  function openSheet(id) {
+    if (id === "cabin-sheet" && sync.sessionRole() !== "parent") return;
+    if (openSheetId) closeSheet();
+    if (id === "sea-sheet" && sync.hasSession()) syncNow();
+    const sheet = el(id);
+    if (!sheet) return;
+    lastFocus = typeof document.activeElement === "object" ? document.activeElement : null;
+    sheet.hidden = false;
+    openSheetId = id;
+    // Focus the title, not a field: no keyboard pop-up, and screen readers announce the sheet.
+    const title = typeof sheet.querySelector === "function" ? sheet.querySelector("h2") : null;
+    if (title && typeof title.focus === "function") {
+      title.setAttribute("tabindex", "-1");
+      title.focus();
+    }
+  }
+
+  function closeSheet() {
+    if (!openSheetId) return;
+    if (openSheetId === "cabin-sheet") hideCode();
+    setHidden(openSheetId, true);
+    openSheetId = null;
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+  }
+
+  function finishJob(message) {
+    closeSheet();
+    goView("home");
+    showToast(message);
+  }
+
+  async function checkIn(place) {
+    setText("checkin-note", "");
+    const trip = currentTrip();
+    if (!trip) {
+      showToast("A parent needs to set up the trip first.");
+      return;
+    }
+    const record = buildRecord("check-in", { tripId: trip.id, place, who: myName(), at: Date.now() }, null);
+    await saveOfflineFirst(record, "checkin-note");
+    if (store.getRecord(record.id)) finishJob(`📍 Pinned: ${place}`);
+  }
+
+  async function removeDevice(deviceId) {
+    const name = nameFor(deviceId);
+    if (typeof window.confirm === "function" && !window.confirm(`Remove ${name} from the family? It will need a new code to rejoin.`)) return;
+    try {
+      const result = await sync.revokeDevice(deviceId);
+      setText("cabin-note", result.ok ? `${name} removed.` : `Couldn't remove ${name} (${result.reason}).`);
+    } catch {
+      setText("cabin-note", "Not available right now. Try again near the cabin Wi-Fi.");
+    }
+  }
+
+  async function mintCode(role) {
+    hideCode();
+    try {
+      const result = await sync.mintEnrollCode(role);
+      if (!result.ok) {
+        setText("cabin-note", result.reason === "needs_session" ? "Sign in first." : `Couldn't make a code (${result.reason}).`);
+        return;
+      }
+      const who = role === "child" ? "kid" : "parent";
+      setText("cabin-code", result.code);
+      setHidden("cabin-code", false);
+      setHidden("hide-code", false);
+      setText("cabin-note", `One-time ${who} code. Type it on the new phone. It hides itself in 2 minutes.`);
+      codeTimer = setTimeout(hideCode, CODE_VISIBLE_MS);
+    } catch {
+      setText("cabin-note", "Not available right now. Try again near the cabin Wi-Fi.");
+    }
+  }
+
+  on("checkin-form", "submit", async (event) => {
+    event.preventDefault();
+    const place = val("checkin-place");
+    if (!place) {
+      setText("checkin-note", "Type where you're heading.");
+      return;
+    }
+    fill("checkin-place", "");
+    await checkIn(place);
+  });
+
+  on("packing-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("packing-note", "");
+    const label = val("packing-label");
+    const trip = currentTrip();
+    if (!label) return;
+    if (!trip) {
+      setText("packing-note", "A parent needs to set up the trip first.");
+      return;
+    }
+    fill("packing-label", "");
+    await saveOfflineFirst(buildRecord("packing-item", { tripId: trip.id, label, packed: false }, null), "packing-note");
+  });
+
+  on("mode-ship", "click", () => {
+    shoreMode = false;
+    render();
+  });
+  on("mode-shore", "click", () => {
+    shoreMode = true;
+    render();
+  });
+  on("mint-child", "click", () => mintCode("child"));
+  on("mint-parent", "click", () => mintCode("parent"));
+  on("hide-code", "click", hideCode);
+  on("views", "scroll", () => {
+    const views = el("views");
+    if (!views || !views.clientWidth) return;
+    markTab(VIEWS[Math.min(VIEWS.length - 1, Math.round(views.scrollLeft / views.clientWidth))]);
+  });
+
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("click", (event) => {
+      const node = event.target;
+      if (node && node.classList && node.classList.contains("sheet")) {
+        closeSheet(); // tap on the backdrop
+        return;
+      }
+      const target = node && typeof node.closest === "function" ? node.closest("[data-open],[data-close],[data-go]") : null;
+      if (!target) return;
+      if (target.hasAttribute("data-open")) openSheet(target.getAttribute("data-open"));
+      else if (target.hasAttribute("data-close")) closeSheet();
+      else {
+        closeSheet();
+        goView(target.getAttribute("data-go"));
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeSheet();
+    });
+  }
 
   on("sync-now", "click", async () => {
     await syncNow();

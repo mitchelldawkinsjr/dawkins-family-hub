@@ -1,0 +1,377 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Family Remote — Dawkins Family Hub</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e6e2c30a721749d6===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turquoise': '#00A6A6',
+        'turquoise-deep': '#00838A',
+        'coral': '#FF6B5B',
+        'mango': '#FFB627',
+        'palm': '#2BAE66',
+        'hibiscus': '#E83F6F',
+        'member-mom': '#FF6B5B',
+        'member-dad': '#00838A',
+        'member-leo': '#E39E00',
+        'member-maya': '#2BAE66',
+        'light-primary': '#00838A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C3FBFF',
+        'light-on-primary-container': '#00373A',
+        'light-secondary': '#C93B2B',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDAD5',
+        'light-on-secondary-container': '#690003',
+        'light-tertiary': '#7E5600',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFE6B3',
+        'light-on-tertiary-container': '#432C00',
+        'light-success': '#1B7A46',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#D3F6E2',
+        'light-on-success-container': '#0A3D22',
+        'light-warning': '#8C5800',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFE8BA',
+        'light-on-warning-container': '#432C00',
+        'light-error': '#BA1A47',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFD9E1',
+        'light-on-error-container': '#5E001E',
+        'light-background': '#FFF6E5',
+        'light-on-background': '#0B3C49',
+        'light-surface': '#FFFFFF',
+        'light-surface-container-low': '#FFFBF2',
+        'light-surface-container': '#FFF0D6',
+        'light-surface-container-high': '#F7E5C4',
+        'light-on-surface': '#0B3C49',
+        'light-on-surface-variant': '#2C5863',
+        'light-outline': '#5D7F88',
+        'light-outline-variant': '#D9D0BE',
+        'dark-primary': '#3FD9D4',
+        'dark-on-primary': '#00373A',
+        'dark-primary-container': '#00595E',
+        'dark-on-primary-container': '#C3FBFF',
+        'dark-secondary': '#FF8A7A',
+        'dark-on-secondary': '#4D0B04',
+        'dark-secondary-container': '#7A2018',
+        'dark-on-secondary-container': '#FFDAD5',
+        'dark-tertiary': '#FFC857',
+        'dark-on-tertiary': '#3A2500',
+        'dark-tertiary-container': '#5C3D00',
+        'dark-on-tertiary-container': '#FFE8BA',
+        'dark-success': '#5CE096',
+        'dark-on-success': '#00391B',
+        'dark-success-container': '#0E522E',
+        'dark-on-success-container': '#D3F6E2',
+        'dark-warning': '#FFC857',
+        'dark-on-warning': '#3A2500',
+        'dark-warning-container': '#5C3D00',
+        'dark-on-warning-container': '#FFE8BA',
+        'dark-error': '#FF7DA0',
+        'dark-on-error': '#5E001E',
+        'dark-error-container': '#8A0D32',
+        'dark-on-error-container': '#FFD9E1',
+        'dark-background': '#0A1F2B',
+        'dark-on-background': '#F2FBFA',
+        'dark-surface': '#12303D',
+        'dark-surface-container-low': '#0E2733',
+        'dark-surface-container': '#183C4C',
+        'dark-surface-container-high': '#204A5C',
+        'dark-on-surface': '#F2FBFA',
+        'dark-on-surface-variant': '#B8D6D9',
+        'dark-outline': '#7AA1A8',
+        'dark-outline-variant': '#274D5E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-margin': '20px',
+        'section': '28px',
+      },
+      fontFamily: {
+        'display': ['"Boogaloo"', 'sans-serif'],
+        'headline': ['"Boogaloo"', 'sans-serif'],
+        'title': ['"Capriola"', 'sans-serif'],
+        'body': ['"Capriola"', 'sans-serif'],
+        'label': ['"Capriola"', 'sans-serif'],
+        'mono': ['"Sono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'headline-lg': ['34px', { lineHeight: '38px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '400' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '100ms',
+        'view-glide': '220ms',
+        'pin-settle': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'view-glide': '0ms',
+        'pin-settle': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'ease-out',
+        'view-glide': 'cubic-bezier(0.2, 0, 0, 1)',
+        'pin-settle': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&amp;family=Capriola&amp;family=Sono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body min-h-screen">
+
+  <div class="min-h-screen max-w-md mx-auto flex flex-col bg-light-background dark:bg-dark-background">
+
+    <!-- Top Header -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-9 h-9 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center font-headline text-title-lg" aria-hidden="true">D</span>
+        <div>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface leading-none">Family Remote</h1>
+          <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">MSC Grandiosa · Day 3</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <!-- Sea Conditions Chip -->
+        <button id="sea-chip" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" aria-expanded="false" aria-controls="sea-explainer" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container border border-light-success dark:border-dark-success font-label text-label-md transition-transform duration-tap-press ease-tap-press active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-success">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">waves</span>
+          <span data-design-text-token="label-md">Calm</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-transform duration-tap-press ease-tap-press active:scale-95">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <!-- Captain's Cabin (Parents Only) -->
+        <a href="../captains-cabin/CaptainsCabin.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Captain&#39;s cabin (parents only)" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-transform duration-tap-press ease-tap-press active:scale-95">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">anchor</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Sea Conditions Plain-Sentence Explainer (hidden by default) -->
+    <div id="sea-explainer" hidden class="mx-page-margin mb-gutter-md p-gutter-md rounded-lg bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container border border-light-success dark:border-dark-success">
+      <p data-design-text-token="body-md" class="font-body text-body-md">
+        Calm seas: you&#39;re on the cabin Wi-Fi and everything is synced with the Beryl 7 router.
+      </p>
+    </div>
+
+    <!-- Main Remote Content -->
+    <main class="flex-1 px-page-margin pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Active Family Member Pill -->
+      <section aria-label="Signed in as" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-4 h-4 rounded-full bg-member-mom inline-block" aria-hidden="true"></span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Signed in as Mom</span>
+        </div>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Parent</span>
+      </section>
+
+      <!-- Big Thumb-Sized Remote Buttons -->
+      <section aria-label="Quick family actions" class="grid grid-cols-1 gap-gutter-lg">
+
+        <!-- 1. I'm heading to... -->
+        <a href="../check-in-flow/CheckInFlow.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="w-full min-h-24 flex items-center justify-between gap-gutter-lg rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-b-4 border-light-on-primary-container px-gutter-xl py-gutter-lg transition-transform duration-tap-press ease-tap-press active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+          <div class="flex items-center gap-gutter-lg">
+            <span class="w-12 h-12 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">explore</span>
+            </span>
+            <div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md">I&#39;m heading to…</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md">Drop your pin on the ship</p>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chevron_right</span>
+        </a>
+
+        <!-- 2. Today's story -->
+        <a href="../journal-flow/JournalFlow.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="w-full min-h-24 flex items-center justify-between gap-gutter-lg rounded-xl bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary border-b-4 border-light-on-secondary-container px-gutter-xl py-gutter-lg transition-transform duration-tap-press ease-tap-press active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary focus-visible:ring-offset-2">
+          <div class="flex items-center gap-gutter-lg">
+            <span class="w-12 h-12 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">auto_stories</span>
+            </span>
+            <div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md">Today&#39;s story</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md">Add a Cozumel moment</p>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chevron_right</span>
+        </a>
+
+        <!-- 3. Packing list -->
+        <button id="open-packing" type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="w-full min-h-20 text-left flex items-center justify-between gap-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant border-b-4 px-gutter-xl py-gutter-lg transition-transform duration-tap-press ease-tap-press active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <div class="flex items-center gap-gutter-lg">
+            <span class="w-12 h-12 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">backpack</span>
+            </span>
+            <div>
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg">Packing list</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">14 of 18 items packed</p>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </button>
+
+        <!-- 4. Join the Wi-Fi -->
+        <button id="open-wifi" type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="w-full min-h-20 text-left flex items-center justify-between gap-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant border-b-4 px-gutter-xl py-gutter-lg transition-transform duration-tap-press ease-tap-press active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <div class="flex items-center gap-gutter-lg">
+            <span class="w-12 h-12 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">qr_code_2</span>
+            </span>
+            <div>
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg">Join the Wi-Fi</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Show QR for cabin router</p>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </button>
+
+      </section>
+
+      <!-- Inline Quick Wi-Fi QR Drawer (shown when tapped) -->
+      <section id="wifi-modal" hidden class="rounded-xl bg-light-surface dark:bg-dark-surface border-2 border-light-primary dark:border-dark-primary p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
+        <div class="w-full flex items-center justify-between">
+          <h3 data-design-text-token="title-lg" class="font-title text-title-lg">Cabin Wi-Fi QR</h3>
+          <button id="close-wifi" type="button" aria-label="Close Wi-Fi QR" class="w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <div class="p-gutter-md rounded-lg bg-light-surface border border-light-outline-variant">
+          <svg width="140" height="140" viewBox="0 0 29 29" role="img" aria-label="QR code to join Dawkins-Cabin Wi-Fi" class="text-light-on-surface">
+            <rect width="29" height="29" fill="#FFFFFF"></rect>
+            <path fill="#0B3C49" d="M2 2h7v7H2zm1 1v5h5V3zm1 1h3v3H4zM20 2h7v7h-7zm1 1v5h5V3zm1 1h3v3h-3zM2 20h7v7H2zm1 1v5h5v-5zm1 1h3v3H4zM11 3h2v2h-2zm3 1h2v3h-2zm-3 3h2v2h-2zm5 0h2v2h-2zM3 11h2v2H3zm4 0h3v2H7zm4 0h2v4h-2zm4 0h3v2h-3zm5 0h2v3h-2zm3 1h3v2h-3zM5 14h2v2H5zm4 1h2v3H9zm5-1h2v2h-2zm3 1h2v2h-2zm4 1h3v2h-3zM11 19h2v2h-2zm3 0h2v3h-2zm4 0h3v2h-3zm-7 4h2v3h-2zm3 1h2v2h-2zm4-1h2v3h-2zm3 1h3v2h-3z"></path>
+          </svg>
+        </div>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Point any family phone camera here to join <strong class="text-light-on-surface dark:text-dark-on-surface">Dawkins-Beryl7</strong>.
+        </p>
+      </section>
+
+      <!-- Inline Packing List Drawer (shown when tapped) -->
+      <section id="packing-modal" hidden class="rounded-xl bg-light-surface dark:bg-dark-surface border-2 border-light-tertiary dark:border-dark-tertiary p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="w-full flex items-center justify-between">
+          <h3 data-design-text-token="title-lg" class="font-title text-title-lg">Shore Day Bag</h3>
+          <button id="close-packing" type="button" aria-label="Close packing list" class="w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <ul class="flex flex-col gap-gutter-sm">
+          <li class="flex items-center gap-gutter-md py-gutter-xs">
+            <input id="pack-1" type="checkbox" checked class="w-5 h-5 rounded-sm text-light-primary focus:ring-light-primary">
+            <label for="pack-1" data-design-text-token="body-lg" class="font-body text-body-lg">Reef-safe sunscreen</label>
+          </li>
+          <li class="flex items-center gap-gutter-md py-gutter-xs">
+            <input id="pack-2" type="checkbox" checked class="w-5 h-5 rounded-sm text-light-primary focus:ring-light-primary">
+            <label for="pack-2" data-design-text-token="body-lg" class="font-body text-body-lg">Snorkel masks (Leo &amp; Maya)</label>
+          </li>
+          <li class="flex items-center gap-gutter-md py-gutter-xs">
+            <input id="pack-3" type="checkbox" class="w-5 h-5 rounded-sm text-light-primary focus:ring-light-primary">
+            <label for="pack-3" data-design-text-token="body-lg" class="font-body text-body-lg">Cruise keycards on lanyards</label>
+          </li>
+        </ul>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Shell -->
+    <nav aria-label="Primary views" class="fixed bottom-0 inset-x-0 z-20 bg-light-surface dark:bg-dark-surface border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-md mx-auto grid grid-cols-3">
+        <a href="FamilyRemote.html" aria-current="page" class="flex flex-col items-center justify-center py-gutter-md gap-gutter-xs text-light-primary dark:text-dark-primary">
+          <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">settings_remote</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Remote</span>
+        </a>
+        <a href="../ship-map/ShipMap.html" class="flex flex-col items-center justify-center py-gutter-md gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">directions_boat</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Ship map</span>
+        </a>
+        <a href="../postcard-feed/PostcardFeed.html" class="flex flex-col items-center justify-center py-gutter-md gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">markunread_mailbox</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Postcards</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function() {
+      var chip = document.getElementById('sea-chip');
+      var explainer = document.getElementById('sea-explainer');
+      if (chip && explainer) {
+        chip.addEventListener('click', function() {
+          var open = !explainer.hasAttribute('hidden');
+          if (open) { explainer.setAttribute('hidden', ''); chip.setAttribute('aria-expanded', 'false'); }
+          else { explainer.removeAttribute('hidden'); chip.setAttribute('aria-expanded', 'true'); }
+        });
+      }
+      var themeBtn = document.getElementById('theme-toggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function() {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+      var openWifi = document.getElementById('open-wifi');
+      var closeWifi = document.getElementById('close-wifi');
+      var wifiModal = document.getElementById('wifi-modal');
+      if (openWifi && wifiModal) {
+        openWifi.addEventListener('click', function() { wifiModal.removeAttribute('hidden'); });
+      }
+      if (closeWifi && wifiModal) {
+        closeWifi.addEventListener('click', function() { wifiModal.setAttribute('hidden', ''); });
+      }
+      var openPack = document.getElementById('open-packing');
+      var closePack = document.getElementById('close-packing');
+      var packModal = document.getElementById('packing-modal');
+      if (openPack && packModal) {
+        openPack.addEventListener('click', function() { packModal.removeAttribute('hidden'); });
+      }
+      if (closePack && packModal) {
+        closePack.addEventListener('click', function() { packModal.setAttribute('hidden', ''); });
+      }
+    })();
+  </script>
+
+
+</body></html>

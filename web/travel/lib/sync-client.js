@@ -159,8 +159,26 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
     }
   }
 
+  // Parent-only device management (Captain's cabin). The server enforces the role.
+  async function mintEnrollCode(role) {
+    if (!session) return { ok: false, reason: "needs_session" };
+    const r = await api("/api/travel/devices/enroll-codes", { method: "POST", body: { role }, token: session.token });
+    if (!r.ok || !r.json || typeof r.json.code !== "string") {
+      return { ok: false, reason: (r.json && r.json.error) || "mint_failed" };
+    }
+    return { ok: true, code: r.json.code, expiresAt: r.json.expiresAt };
+  }
+
+  async function revokeDevice(deviceId) {
+    if (!session) return { ok: false, reason: "needs_session" };
+    const r = await api("/api/travel/devices/revoke", { method: "POST", body: { deviceId }, token: session.token });
+    return r.ok ? { ok: true } : { ok: false, reason: (r.json && r.json.error) || "revoke_failed" };
+  }
+
   return {
     enrollDevice,
+    mintEnrollCode,
+    revokeDevice,
     authenticate,
     syncOnce,
     hasSession: () => session !== null,

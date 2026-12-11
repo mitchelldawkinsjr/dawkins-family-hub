@@ -1,0 +1,246 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline Queue &amp; Stale Check-ins — Dawkins Family Hub</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e6e2c30a721749d6===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turquoise': '#00A6A6',
+        'turquoise-deep': '#00838A',
+        'coral': '#FF6B5B',
+        'mango': '#FFB627',
+        'palm': '#2BAE66',
+        'hibiscus': '#E83F6F',
+        'member-mom': '#FF6B5B',
+        'member-dad': '#00838A',
+        'member-leo': '#E39E00',
+        'member-maya': '#2BAE66',
+        'light-primary': '#00838A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C3FBFF',
+        'light-on-primary-container': '#00373A',
+        'light-secondary': '#C93B2B',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDAD5',
+        'light-on-secondary-container': '#690003',
+        'light-tertiary': '#7E5600',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFE6B3',
+        'light-on-tertiary-container': '#432C00',
+        'light-success': '#1B7A46',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#D3F6E2',
+        'light-on-success-container': '#0A3D22',
+        'light-warning': '#8C5800',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFE8BA',
+        'light-on-warning-container': '#432C00',
+        'light-error': '#BA1A47',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFD9E1',
+        'light-on-error-container': '#5E001E',
+        'light-background': '#FFF6E5',
+        'light-on-background': '#0B3C49',
+        'light-surface': '#FFFFFF',
+        'light-surface-container-low': '#FFFBF2',
+        'light-surface-container': '#FFF0D6',
+        'light-surface-container-high': '#F7E5C4',
+        'light-on-surface': '#0B3C49',
+        'light-on-surface-variant': '#2C5863',
+        'light-outline': '#5D7F88',
+        'light-outline-variant': '#D9D0BE',
+        'dark-primary': '#3FD9D4',
+        'dark-on-primary': '#00373A',
+        'dark-primary-container': '#00595E',
+        'dark-on-primary-container': '#C3FBFF',
+        'dark-secondary': '#FF8A7A',
+        'dark-on-secondary': '#4D0B04',
+        'dark-secondary-container': '#7A2018',
+        'dark-on-secondary-container': '#FFDAD5',
+        'dark-tertiary': '#FFC857',
+        'dark-on-tertiary': '#3A2500',
+        'dark-tertiary-container': '#5C3D00',
+        'dark-on-tertiary-container': '#FFE8BA',
+        'dark-success': '#5CE096',
+        'dark-on-success': '#00391B',
+        'dark-success-container': '#0E522E',
+        'dark-on-success-container': '#D3F6E2',
+        'dark-warning': '#FFC857',
+        'dark-on-warning': '#3A2500',
+        'dark-warning-container': '#5C3D00',
+        'dark-on-warning-container': '#FFE8BA',
+        'dark-error': '#FF7DA0',
+        'dark-on-error': '#5E001E',
+        'dark-error-container': '#8A0D32',
+        'dark-on-error-container': '#FFD9E1',
+        'dark-background': '#0A1F2B',
+        'dark-on-background': '#F2FBFA',
+        'dark-surface': '#12303D',
+        'dark-surface-container-low': '#0E2733',
+        'dark-surface-container': '#183C4C',
+        'dark-surface-container-high': '#204A5C',
+        'dark-on-surface': '#F2FBFA',
+        'dark-on-surface-variant': '#B8D6D9',
+        'dark-outline': '#7AA1A8',
+        'dark-outline-variant': '#274D5E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-margin': '20px',
+        'section': '28px',
+      },
+      fontFamily: {
+        'display': ['"Boogaloo"', 'sans-serif'],
+        'headline': ['"Boogaloo"', 'sans-serif'],
+        'title': ['"Capriola"', 'sans-serif'],
+        'body': ['"Capriola"', 'sans-serif'],
+        'label': ['"Capriola"', 'sans-serif'],
+        'mono': ['"Sono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'headline-lg': ['34px', { lineHeight: '38px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '400' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '100ms',
+        'view-glide': '220ms',
+        'pin-settle': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'view-glide': '0ms',
+        'pin-settle': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'ease-out',
+        'view-glide': 'cubic-bezier(0.2, 0, 0, 1)',
+        'pin-settle': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&amp;family=Capriola&amp;family=Sono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body min-h-screen">
+
+  <div class="min-h-screen max-w-md mx-auto flex flex-col bg-light-background dark:bg-dark-background">
+
+    <!-- Top Header with Choppy Sea Chip -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-9 h-9 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center font-headline text-title-lg" aria-hidden="true">D</span>
+        <div>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md leading-none">Away from Cabin</h1>
+          <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Offline queue active</p>
+        </div>
+      </div>
+
+      <!-- Choppy Sea Chip -->
+      <button data-component-id="chip-sea-choppy" data-component-type="chip" data-component-variant="with-icon" type="button" aria-expanded="true" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container border border-light-warning dark:border-dark-warning font-label text-label-md">
+        <span class="material-symbols-outlined text-body-lg" aria-hidden="true">tsunami</span>
+        <span data-design-text-token="label-md">Choppy · 2 waiting</span>
+      </button>
+    </header>
+
+    <!-- Plain-Sentence Sea Conditions Explainer (Expanded) -->
+    <div class="mx-page-margin mb-gutter-md p-gutter-md rounded-lg bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container border border-light-warning dark:border-dark-warning">
+      <p data-design-text-token="body-md" class="font-body text-body-md">
+        You&#39;re out of range of the cabin Wi-Fi. Your 2 updates are saved safely on this phone and will sync when you&#39;re back in Cabin 11240.
+      </p>
+    </div>
+
+    <main class="flex-1 px-page-margin pb-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Queued Changes Waiting to Sync -->
+      <section aria-label="Changes waiting to sync" class="flex flex-col gap-gutter-sm">
+        <h2 data-design-text-token="title-lg" class="font-title text-title-lg">Waiting to sync (2)</h2>
+
+        <article class="rounded-xl bg-light-surface dark:bg-dark-surface border-2 border-light-warning dark:border-dark-warning p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-3.5 h-3.5 rounded-full bg-member-mom inline-block" aria-hidden="true"></span>
+            <div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md">Mom · Lido Deck 15</h3>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Saved offline · 2:15 PM</p>
+            </div>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-md">Queued</span>
+        </article>
+
+        <article class="rounded-xl bg-light-surface dark:bg-dark-surface border-2 border-light-warning dark:border-dark-warning p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-warning dark:text-dark-warning" aria-hidden="true">auto_stories</span>
+            <div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md">Story: &#34;Soft serve race&#34;</h3>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Saved offline · 2:22 PM</p>
+            </div>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container font-label text-label-md">Queued</span>
+        </article>
+      </section>
+
+      <!-- Stale Check-ins Faded -->
+      <section aria-label="Last known spots" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg">Last seen on ship</h2>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Old pins fade out</span>
+        </div>
+
+        <!-- Fresh Pin -->
+        <div class="p-gutter-md rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-3.5 h-3.5 rounded-full bg-member-leo inline-block" aria-hidden="true"></span>
+            <span data-design-text-token="title-md" class="font-title text-title-md">Leo · Deck 19 Waterslides</span>
+          </div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-success dark:text-dark-success">12 min ago</span>
+        </div>
+
+        <!-- Stale Pin (Faded) -->
+        <div class="p-gutter-md rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-dashed border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-3.5 h-3.5 rounded-full bg-member-dad opacity-45 inline-block" aria-hidden="true"></span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Dad · Deck 7 Promenade</span>
+          </div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">3 hrs ago (old)</span>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

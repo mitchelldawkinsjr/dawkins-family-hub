@@ -9,7 +9,7 @@
 
 // Bump when any precached shell asset changes, so activate() retires the old
 // cache instead of serving a stale app after an update.
-export const SW_VERSION = "dfh-travel-precache-2";
+export const SW_VERSION = "dfh-travel-precache-3";
 
 export const PRECACHE_URLS = [
   "./",
