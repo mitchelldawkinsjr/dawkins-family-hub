@@ -233,7 +233,7 @@ Rules the client relies on:
   **Exit-node contract (decision):** every operation id is fixed. Exit-node
   selection is the single id `tailscale.exit.select` with a schema-checked body
   of exactly `{ "nodeKey": "<1-64 alphanumerics>" }`; any other shape (extra
-  fields, wrong type, bad characters) is refused with `400 invalid_request`
+  fields, wrong type, bad characters) is refused with `400 invalid_body`
   before any provider runs. There is no dynamic or prefix-matched operation id,
   so the allowlist stays an exact-id map. The client sends a key only if it
   appeared in the latest verified status. The wiring stream must let this one

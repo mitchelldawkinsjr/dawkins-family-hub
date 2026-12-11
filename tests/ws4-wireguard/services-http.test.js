@@ -190,7 +190,7 @@ test("unauthenticated, stale-cookie, bad-CSRF, and wrong-method requests never c
       },
     );
     assert.equal(refused.status, 400, JSON.stringify(body));
-    assert.equal(refused.json.error.code, "invalid_request");
+    assert.equal(refused.json.error.code, "invalid_body");
   }
 
   // The retired dynamic id is not routed.

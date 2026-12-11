@@ -172,7 +172,7 @@ function parseExitSelectBody(body) {
     typeof body.nodeKey !== "string" ||
     !/^[A-Za-z0-9]{1,64}$/.test(body.nodeKey)
   ) {
-    throw new HttpError(400, "invalid_request", "Invalid request body");
+    throw new HttpError(400, "invalid_body", "Invalid request body");
   }
   return { nodeKey: body.nodeKey };
 }
