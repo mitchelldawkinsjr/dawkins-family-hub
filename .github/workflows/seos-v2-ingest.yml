@@ -21,7 +21,7 @@ jobs:
         contains(join(github.event.issue.labels.*.name, ','), 'seos:managed') ||
         github.event.label.name == 'seos:managed'
       ))
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, dawkins-family-hub]
     steps:
       - name: Resolve issue
         id: issue
