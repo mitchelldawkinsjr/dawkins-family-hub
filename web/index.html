@@ -200,6 +200,100 @@
           </p>
         </section>
 
+        <section class="card remote-card" aria-labelledby="remote-heading">
+          <header class="card-head">
+            <h2 id="remote-heading">Remote access</h2>
+            <span class="badge badge-muted">Off by default</span>
+          </header>
+          <p class="hint">
+            WireGuard and Tailscale are optional remote-access paths. This page
+            never turns them on for you. Family Wi-Fi, local media and this
+            dashboard stay available on the LAN.
+          </p>
+
+          <h3 class="subhead">WireGuard</h3>
+          <div class="service-row">
+            <span class="badge badge-muted" id="wireguard-state">—</span>
+            <span class="service-meta" id="wireguard-interface">—</span>
+            <span class="service-meta" id="wireguard-peers">—</span>
+          </div>
+          <p class="hint" id="wireguard-detail"></p>
+          <div class="actions">
+            <button
+              type="button"
+              class="button"
+              id="wireguard-toggle"
+              disabled
+            >
+              Turn on
+            </button>
+          </div>
+          <p class="message" id="wireguard-message" role="status" hidden></p>
+
+          <h3 class="subhead">Tailscale</h3>
+          <div class="service-row">
+            <span class="badge badge-muted" id="tailscale-state">—</span>
+            <span class="service-meta" id="tailscale-ip">—</span>
+          </div>
+          <p class="hint" id="tailscale-detail"></p>
+          <label class="field service-field">
+            <span>Exit node</span>
+            <select id="tailscale-exit" disabled></select>
+          </label>
+          <div class="actions">
+            <button
+              type="button"
+              class="button"
+              id="tailscale-exit-apply"
+              disabled
+            >
+              Use exit node
+            </button>
+            <button
+              type="button"
+              class="button button-quiet"
+              id="tailscale-exit-clear"
+              disabled
+            >
+              Stop using exit node
+            </button>
+          </div>
+          <p class="message" id="tailscale-message" role="status" hidden></p>
+
+          <p class="hint" id="remote-conflict-summary"></p>
+          <ul class="conflict-list" id="remote-conflicts"></ul>
+          <p class="hint" id="services-updated"></p>
+        </section>
+
+        <section class="card adguard-card" aria-labelledby="adguard-heading">
+          <header class="card-head">
+            <h2 id="adguard-heading">AdGuard Home</h2>
+            <span class="badge badge-muted" id="adguard-state">—</span>
+          </header>
+          <dl class="facts">
+            <div>
+              <dt>Queries</dt>
+              <dd id="adguard-queries">—</dd>
+            </div>
+            <div>
+              <dt>Blocked</dt>
+              <dd id="adguard-blocked">—</dd>
+            </div>
+          </dl>
+          <p class="hint" id="adguard-detail"></p>
+          <div class="actions">
+            <button
+              type="button"
+              class="button"
+              id="adguard-toggle"
+              disabled
+            >
+              Turn filtering on
+            </button>
+          </div>
+          <p class="message" id="adguard-message" role="status" hidden></p>
+        </section>
+
         <section class="card" aria-labelledby="wifi-heading">
           <header class="card-head">
             <h2 id="wifi-heading">Wi-Fi</h2>

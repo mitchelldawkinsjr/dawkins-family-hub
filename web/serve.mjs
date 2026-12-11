@@ -14,10 +14,11 @@
  * - responses are `no-store` with a strict Content-Security-Policy;
  * - nothing is logged except the startup line (no credentials, no bodies).
  *
- * The optional `credentialProvider`, `networkProvider`, and `trafficProvider`
+ * The optional `credentialProvider`, `networkProvider`, `trafficProvider`,
+ * `wireguardProvider`, `wireguardToggleProvider`, `adguardProvider`,
+ * `adguardToggleProvider`, `tailscaleProvider`, and `tailscaleExitNodeProvider`
  * exist only for contract tests/demos of the future authenticated allowlisted
- * operations (`wifi.credentials`, `network.status`, `network.traffic`). They are
- * never enabled by the CLI and never read a real router.
+ * operations. They are never enabled by the CLI and never read a real router.
  */
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -64,6 +65,8 @@ const STATIC_FILES = new Map(
     ["/dashboard.js", "dashboard.js", "text/javascript; charset=utf-8"],
     ["/network.js", "network.js", "text/javascript; charset=utf-8"],
     ["/network-view.js", "network-view.js", "text/javascript; charset=utf-8"],
+    ["/services.js", "services.js", "text/javascript; charset=utf-8"],
+    ["/services-view.js", "services-view.js", "text/javascript; charset=utf-8"],
     ["/wifi-qr.js", "wifi-qr.js", "text/javascript; charset=utf-8"],
   ].map(([route, file, type]) => [route, { file, type }]),
 );
@@ -205,6 +208,33 @@ async function handleNetworkPreview(
   return sendJson(res, 200, { operation: operationId, result });
 }
 
+/**
+ * Preview-only stand-in for the WS4 service status/toggle operations.
+ *
+ * The same LAN guard, session, CSRF, method, and body limits as WS1 apply.
+ * `args` is limited to a path-derived, pattern-checked exit-node key; the
+ * request body is drained and ignored. A real adapter must re-verify any node
+ * key against a fresh capability probe before applying it.
+ */
+async function handleServicePreview(
+  req,
+  res,
+  { provider, operationId, args = {}, sessions, config, now },
+) {
+  const session = await requirePreviewSession(req, sessions, config);
+
+  let result;
+  try {
+    result = await provider({ session, now, operationId, ...args });
+  } catch {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  if (!result || typeof result !== "object") {
+    throw new HttpError(502, "firmware_error", "Firmware operation failed");
+  }
+  return sendJson(res, 200, { operation: operationId, result });
+}
+
 export async function startPreviewServer({
   host = "127.0.0.1",
   port = 8788,
@@ -212,6 +242,12 @@ export async function startPreviewServer({
   credentialProvider = null,
   networkProvider = null,
   trafficProvider = null,
+  wireguardProvider = null,
+  wireguardToggleProvider = null,
+  adguardProvider = null,
+  adguardToggleProvider = null,
+  tailscaleProvider = null,
+  tailscaleExitNodeProvider = null,
   now = () => Date.now(),
 } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) {
@@ -262,6 +298,92 @@ export async function startPreviewServer({
           return await handleNetworkPreview(req, res, {
             provider: trafficProvider,
             operationId: "network.traffic",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (wireguardProvider && path === "/api/operations/wireguard.status") {
+          return await handleServicePreview(req, res, {
+            provider: wireguardProvider,
+            operationId: "wireguard.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          wireguardToggleProvider &&
+          (path === "/api/operations/wireguard.enable" ||
+            path === "/api/operations/wireguard.disable")
+        ) {
+          return await handleServicePreview(req, res, {
+            provider: wireguardToggleProvider,
+            operationId: path.slice("/api/operations/".length),
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (adguardProvider && path === "/api/operations/adguard.status") {
+          return await handleServicePreview(req, res, {
+            provider: adguardProvider,
+            operationId: "adguard.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          adguardToggleProvider &&
+          (path === "/api/operations/adguard.protection.enable" ||
+            path === "/api/operations/adguard.protection.disable")
+        ) {
+          return await handleServicePreview(req, res, {
+            provider: adguardToggleProvider,
+            operationId: path.slice("/api/operations/".length),
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (tailscaleProvider && path === "/api/operations/tailscale.status") {
+          return await handleServicePreview(req, res, {
+            provider: tailscaleProvider,
+            operationId: "tailscale.status",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          tailscaleExitNodeProvider &&
+          path === "/api/operations/tailscale.exit.clear"
+        ) {
+          return await handleServicePreview(req, res, {
+            provider: tailscaleExitNodeProvider,
+            operationId: "tailscale.exit.clear",
+            sessions,
+            config,
+            now,
+          });
+        }
+        if (
+          tailscaleExitNodeProvider &&
+          path.startsWith("/api/operations/tailscale.exit.use.")
+        ) {
+          const nodeKey = path.slice("/api/operations/tailscale.exit.use.".length);
+          if (!/^[A-Za-z0-9]{1,64}$/.test(nodeKey)) {
+            throw new HttpError(
+              404,
+              "operation_not_found",
+              "Unknown operation",
+            );
+          }
+          return await handleServicePreview(req, res, {
+            provider: tailscaleExitNodeProvider,
+            operationId: `tailscale.exit.use.${nodeKey}`,
+            args: { nodeKey },
             sessions,
             config,
             now,
