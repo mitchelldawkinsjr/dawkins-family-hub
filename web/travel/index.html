@@ -75,6 +75,10 @@
             <span class="b-icon sky" aria-hidden="true">📶</span>
             <span><strong>Join the Wi-Fi</strong><small>Get the QR from a parent</small></span>
           </button>
+          <a class="big b-card b-cinema" href="http://192.168.8.1/cinema/index.html">
+            <span class="b-icon" aria-hidden="true">🎬</span>
+            <span><strong>Movie night</strong><small>Family Cinema · on the travel router's Wi-Fi</small></span>
+          </a>
         </div>
       </section>
 
@@ -83,6 +87,12 @@
           <button id="mode-ship" class="seg-btn" type="button" aria-pressed="true">On the ship</button>
           <button id="mode-shore" class="seg-btn" type="button" aria-pressed="false">Ashore</button>
         </div>
+        <div id="ship-status" class="ship-status" role="status">
+          <span class="s-icon" aria-hidden="true">🚢</span>
+          <span><strong id="ship-day">Our ship</strong><small id="ship-where">Where everyone is right now</small></span>
+          <span class="count"><span id="ship-count">0</span><small>checked in</small></span>
+        </div>
+        <div id="roster" class="roster" aria-label="Who's where"></div>
         <div id="ship-view">
           <svg class="ship" viewBox="0 0 320 150" role="img" aria-label="Side view of the ship">
             <circle class="sun" cx="40" cy="28" r="14"/>
@@ -91,13 +101,19 @@
             <rect class="deck-top" x="96" y="38" width="150" height="16" rx="6"/>
             <rect class="deck-mid" x="66" y="54" width="210" height="18" rx="6"/>
             <path class="hull" d="M30 72 h270 l-22 40 h-224 z"/>
-            <rect class="band" x="44" y="94" width="244" height="6"/>
+            <path class="band" d="M44 92 h244 l-10 20 h-224 z"/>
             <circle class="porthole" cx="92" cy="84" r="4"/><circle class="porthole" cx="126" cy="84" r="4"/>
             <circle class="home-dot" cx="160" cy="84" r="6"/><circle class="porthole" cx="194" cy="84" r="4"/>
             <circle class="porthole" cx="228" cy="84" r="4"/>
+            <g id="ship-trail"></g>
+            <g id="ship-pins"></g>
             <path class="sea" d="M0 118 q20 -10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 v32 h-320 z"/>
           </svg>
-          <p class="hint">Tap where you're heading. Faded pins are older check-ins.</p>
+          <label class="finder"><span class="sr-only">Find on the ship</span>
+            <input id="ship-find" type="search" autocomplete="off" placeholder="🔎 Find anything: gelato, slides, theatre…">
+          </label>
+          <div id="find-results" class="find-results" role="status"></div>
+          <p class="hint">Tap a deck to see what's there. Tap a person to follow their footsteps.</p>
           <div id="ship-decks" class="decks"></div>
         </div>
         <div id="shore-view" hidden>
@@ -141,6 +157,28 @@
   <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
 
   <!-- Sheets: one job each, then back home. -->
+  <section id="deck-sheet" class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="deck-title" hidden>
+    <div class="sheet-card">
+      <h2 id="deck-title">Deck</h2>
+      <p id="deck-blurb" class="note"></p>
+      <ul id="deck-venues" class="venues"></ul>
+      <p id="deck-people-label" class="note"></p>
+      <div id="deck-people" class="pins"></div>
+      <button id="deck-go" class="btn primary wide" type="button">📍 I'm heading here</button>
+      <p class="note small">From published MSC Grandiosa deck plans. Check the ship's daily planner for times.</p>
+      <button class="btn ghost" type="button" data-close>Close</button>
+    </div>
+  </section>
+
+  <section id="trail-sheet" class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="trail-title" hidden>
+    <div class="sheet-card parchment">
+      <h2 id="trail-title">Footsteps</h2>
+      <p id="trail-sub" class="note"></p>
+      <ol id="trail-list" class="trail"></ol>
+      <button class="btn ghost" type="button" data-close>Close</button>
+    </div>
+  </section>
+
   <section id="sea-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sea-title" hidden>
     <div class="sheet-card">
       <h2 id="sea-title">Sea conditions</h2>

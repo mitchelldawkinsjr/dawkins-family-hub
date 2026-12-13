@@ -271,8 +271,8 @@ export function createTravelServer(rawConfig) {
   }
 
   async function handlePull(req, res, url) {
-    const session = requireSession(req, res);
-    if (!session) return;
+    const anonymousView = config.openRead && !req.headers.authorization;
+    if (!anonymousView && !requireSession(req, res)) return;
     const cursor = Number.parseInt(url.searchParams.get("cursor") ?? "0", 10);
     const limit = Number.parseInt(url.searchParams.get("limit") ?? "", 10);
     const result = store.pull(Number.isNaN(cursor) ? 0 : cursor, Number.isNaN(limit) ? undefined : limit);
