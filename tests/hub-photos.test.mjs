@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,7 @@ function rig({ mounted = true } = {}) {
 function cgi(env, method, query, body = Buffer.alloc(0), length = body.length) {
   const out = spawnSync("sh", [SCRIPT], {
     input: body,
-    env: { PATH: process.env.PATH, REQUEST_METHOD: method, QUERY_STRING: query, CONTENT_LENGTH: String(length), ...env },
+    env: { PATH: env.PATH || process.env.PATH, REQUEST_METHOD: method, QUERY_STRING: query, CONTENT_LENGTH: String(length), ...env },
   });
   const raw = out.stdout;
   const split = raw.indexOf("\r\n\r\n");
@@ -48,6 +48,30 @@ test("upload saves a JPEG or PNG on the drive under a name the router picks", ()
   const files = readdirSync(r.folder).sort();
   assert.deepEqual(files, [a.json.name, b.json.name].sort());
   assert.deepEqual(readFileSync(join(r.folder, a.json.name)), JPEG);
+});
+
+// The router's BusyBox has hexdump but no od; and a box with od but no hexdump still works.
+function toolsWithout(missing) {
+  const dir = mkdtempSync(join(tmpdir(), "hub-photo-bin-"));
+  const which = (name) => spawnSync("sh", ["-c", `command -v ${name}`]).stdout.toString().trim();
+  for (const tool of ["sh", "head", "wc", "tr", "date", "mv", "mkdir", "rm", "cat", "hexdump", "od"]) {
+    if (tool === missing) continue;
+    const path = which(tool);
+    if (path) symlinkSync(path, join(dir, tool));
+  }
+  return dir;
+}
+
+test("the photo check works with only hexdump (the router) or only od", (t) => {
+  if (!spawnSync("sh", ["-c", "command -v hexdump"]).stdout.length) return t.skip("no hexdump on this machine");
+  for (const missing of ["od", "hexdump"]) {
+    const r = rig();
+    const env = { ...r.env, PATH: toolsWithout(missing) };
+    assert.equal(cgi(env, "POST", "day=3", JPEG).status, 201, `without ${missing}`);
+    assert.equal(cgi(env, "POST", "day=3", PNG).status, 201, `without ${missing}`);
+    assert.equal(cgi(env, "POST", "day=3", Buffer.from("GIF89a")).json.error, "not-a-photo", `without ${missing}`);
+    assert.equal(readdirSync(r.folder).length, 2, `without ${missing}: no leftover temp file`);
+  }
 });
 
 test("list and view return only the router's own photo names", () => {
