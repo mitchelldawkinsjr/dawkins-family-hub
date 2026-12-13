@@ -60,7 +60,11 @@ test("the wallet is part of the precached shell and adds no served asset", async
 });
 
 test("the shell has no inline script/handler or remote asset, so the CSP stays strict", async () => {
-  const html = await readFile(join(WEB_TRAVEL, "index.html"), "utf-8");
+  // The one allowed absolute URL is a plain navigation link to the router's LAN Cinema page, not a loaded asset.
+  const CINEMA_LINK = '<a class="big b-card b-cinema" href="http://192.168.8.1/cinema/index.html">';
+  const raw = await readFile(join(WEB_TRAVEL, "index.html"), "utf-8");
+  assert.equal(raw.split(CINEMA_LINK).length, 2, "exactly one Cinema link");
+  const html = raw.replace(CINEMA_LINK, "");
   const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map((match) => match[0]);
   assert.ok(scripts.length >= 1);
   for (const tag of scripts) assert.match(tag, /\bsrc="\.\/[^"]+"/, `script must use a relative src: ${tag}`);
