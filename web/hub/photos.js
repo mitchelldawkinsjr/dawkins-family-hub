@@ -52,9 +52,13 @@ export function groupPhotos(names, trip) {
 
 export const photoSrc = (name) => `${PHOTO_URL}?photo=${encodeURIComponent(name)}`;
 
-// The Postcards board: every saved photo, newest first, by the router's clock in the name.
+// The family wall: wall posts (kept apart from planner snaps), newest first, by the router's clock in the name.
 const STAMP = /-(\d{8})-(\d{6})-(\d+)\.(jpg|png)$/;
+const WALL_NAME = /^wall-\d{8}-\d{6}-\d+\.(jpg|png)$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MAX_CAPTION_CHARS = 140;
+const MAX_CAPTION_BYTES = 600; // what the router stores; emoji take up to 12 encoded bytes each
+
 export function postedAt(name) {
   const m = STAMP.exec(String(name));
   if (!m) return "";
@@ -62,14 +66,38 @@ export function postedAt(name) {
   const h = Number(t.slice(0, 2));
   return `${MONTHS[Number(d.slice(4, 6)) - 1]} ${Number(d.slice(6))} · ${h % 12 || 12}:${t.slice(2, 4)} ${h < 12 ? "am" : "pm"}`;
 }
-export function boardPhotos(names, trip) {
-  const choices = dayChoices(trip);
-  return names
-    .filter((name) => photoDayOf(name))
-    .map((name) => {
-      const [, d, t, pid] = STAMP.exec(name);
-      const day = photoDayOf(name);
-      return { name, day, label: choices.find((c) => c.day === day)?.label || `Day ${day}`, when: postedAt(name), key: `${d}${t}${pid.padStart(10, "0")}` };
+
+// The caption as the router accepts it: percent-encoded with only letters, digits and %._~- left,
+// cut (never mid-emoji) to fit both limits. Empty text gives "".
+export function encodeCaption(text) {
+  const chars = [...String(text ?? "").replace(/\s+/g, " ").trim()].slice(0, MAX_CAPTION_CHARS);
+  const enc = (list) => encodeURIComponent(list.join("")).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  while (chars.length && enc(chars).length > MAX_CAPTION_BYTES) chars.pop();
+  return enc(chars);
+}
+export function decodeCaption(value) {
+  try {
+    return decodeURIComponent(String(value ?? ""));
+  } catch {
+    return "";
+  }
+}
+
+// {name, caption} rows from the router -> newest first, each with its caption, time and trip day (if any).
+export function wallPosts(posts, trip) {
+  return (posts || [])
+    .filter((p) => p && WALL_NAME.test(String(p.name)))
+    .map((p) => {
+      const [, d, t, pid] = STAMP.exec(p.name);
+      const date = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+      const index = trip.days.findIndex((day) => day.date === date);
+      return {
+        name: p.name,
+        caption: decodeCaption(p.caption),
+        when: postedAt(p.name),
+        label: index >= 0 ? `Day ${index + 1} · ${trip.days[index].title}` : "",
+        key: `${d}${t}${pid.padStart(10, "0")}`,
+      };
     })
     .sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
 }
@@ -83,15 +111,13 @@ export function uploadMessage(status, error) {
   return "The photo wasn't saved. Check you're on the family Wi-Fi and try again.";
 }
 
-// Sends one photo to the router for a trip day; returns what to tell the family.
-async function postPhoto(file, day) {
+// Sends one photo to the router (query "day=N" for the planner, "wall" for the wall); returns what to tell the family.
+async function postPhoto(file, query, caption = "") {
   if (file.size > MAX_PHOTO_BYTES) return uploadMessage(413, "too-big");
+  const headers = { "Content-Type": file.type || "application/octet-stream" };
+  if (caption) headers["X-Caption"] = caption;
   try {
-    const res = await fetch(`${PHOTO_URL}?day=${encodeURIComponent(day)}`, {
-      method: "POST",
-      headers: { "Content-Type": file.type || "application/octet-stream" },
-      body: file,
-    });
+    const res = await fetch(`${PHOTO_URL}?${query}`, { method: "POST", headers, body: file });
     const data = await res.json().catch(() => ({}));
     return uploadMessage(res.status, data.error);
   } catch {
@@ -99,8 +125,8 @@ async function postPhoto(file, day) {
   }
 }
 
-async function fetchList() {
-  const res = await fetch(`${PHOTO_URL}?list`, { cache: "no-store" });
+async function fetchList(query = "list") {
+  const res = await fetch(`${PHOTO_URL}?${query}`, { cache: "no-store" });
   return res.json();
 }
 
@@ -166,7 +192,7 @@ function boot() {
     const file = input.files && input.files[0];
     if (!file) return;
     status.textContent = "Saving…";
-    status.textContent = await postPhoto(file, select.value);
+    status.textContent = await postPhoto(file, `day=${encodeURIComponent(select.value)}`);
     input.value = "";
     load();
   });
@@ -185,6 +211,7 @@ function bootBoard() {
   const board = $("postcard-board");
   const input = $("board-file");
   const status = $("board-status");
+  const captionBox = $("board-caption");
   const note = (text) => {
     const p = document.createElement("p");
     p.className = "note board-empty";
@@ -195,7 +222,7 @@ function bootBoard() {
   async function load() {
     let data;
     try {
-      data = await fetchList();
+      data = await fetchList("wall-list");
     } catch {
       board.replaceChildren();
       note("Can't reach the router. Check you're on the family Wi-Fi.");
@@ -203,8 +230,8 @@ function bootBoard() {
     }
     board.replaceChildren();
     if (!data.drive) return note("The router's hard drive isn't plugged in, so there are no photos to show.");
-    const photos = boardPhotos(data.photos || [], TRIP);
-    if (!photos.length) return note("No photos yet. Be the first: tap \"Post a photo\".");
+    const photos = wallPosts(data.posts, TRIP);
+    if (!photos.length) return note("Nothing on the wall yet. Be the first: tap \"Post a photo\".");
     // Two columns filled alternately, so reading across a row stays newest first.
     const cols = [0, 1].map(() => {
       const col = document.createElement("div");
@@ -220,18 +247,22 @@ function bootBoard() {
       const img = document.createElement("img");
       img.src = photoSrc(p.name);
       img.loading = "lazy";
-      img.alt = `Photo from ${p.label}, posted ${p.when}`;
+      img.alt = p.caption ? `Photo: ${p.caption}` : `Photo posted ${p.when}`;
       link.append(img);
       const stamp = document.createElement("span");
       stamp.className = "stamp";
       stamp.setAttribute("aria-hidden", "true");
       stamp.textContent = STAMPS[i % STAMPS.length];
       const cap = document.createElement("figcaption");
-      const where = document.createElement("strong");
-      where.textContent = p.label;
+      if (p.caption) {
+        const words = document.createElement("p");
+        words.className = "pin-caption";
+        words.textContent = p.caption;
+        cap.append(words);
+      }
       const when = document.createElement("time");
-      when.textContent = p.when;
-      cap.append(where, when);
+      when.textContent = p.label ? `${p.when} · ${p.label}` : p.when;
+      cap.append(when);
       card.append(link, stamp, cap);
       cols[i % 2].append(card);
     });
@@ -241,7 +272,9 @@ function bootBoard() {
     const file = input.files && input.files[0];
     if (!file) return;
     status.textContent = "Posting…";
-    status.textContent = await postPhoto(file, defaultDay(TRIP));
+    const message = await postPhoto(file, "wall", encodeCaption(captionBox.value));
+    status.textContent = message;
+    if (message === uploadMessage(201)) captionBox.value = "";
     input.value = "";
     load();
   });

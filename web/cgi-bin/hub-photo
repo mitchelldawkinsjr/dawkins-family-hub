@@ -6,11 +6,19 @@
 #   POST /cgi-bin/hub-photo?day=4   body = the JPEG or PNG  -> saves cruise-photos/day4-YYYYMMDD-HHMMSS-PID.jpg
 #   GET  /cgi-bin/hub-photo?list                            -> {"ok":true,"drive":true,"photos":[...]}
 #   GET  /cgi-bin/hub-photo?photo=NAME                      -> the image
+#   Family wall (kept apart from the planner snaps, in family-wall/):
+#   POST /cgi-bin/hub-photo?wall   body = the photo, optional X-Caption header -> wall-YYYYMMDD-HHMMSS-PID.jpg
+#   GET  /cgi-bin/hub-photo?wall-list -> {"ok":true,"drive":true,"posts":[{"name":"...","caption":"..."}]}
+#   The caption is percent-encoded by the page (letters, digits and %._~- only), at most 600 bytes,
+#   and saved as NAME.txt beside the photo; the page decodes it and shows it as plain text.
 # With no hard drive mounted, uploads answer 503 no-drive and nothing is written (never to RAM or flash).
 
 MOUNTS="${HUB_PHOTO_MOUNTS:-/tmp/mountd}"
 MOUNTS_FILE="${HUB_PHOTO_MOUNTS_FILE:-/proc/mounts}"
+export LC_ALL=C
 FOLDER="cruise-photos"
+WALL_FOLDER="family-wall"
+MAX_CAPTION=600
 MAX_BYTES=26214400 # 25 MB
 
 reply() {
@@ -26,17 +34,26 @@ is_mounted() {
   return 1
 }
 
-# Prints the drive's photo folder. With "create", makes the folder if the drive has none yet.
+# A writable hard drive is mounted (whether or not it has our folders yet).
+has_drive() {
+  for m in "$MOUNTS"/*; do
+    [ -d "$m" ] && is_mounted "$m" && [ -w "$m" ] && return 0
+  done
+  return 1
+}
+
+# Prints the drive's folder $2 (the planner folder when empty). With "create", makes it if the drive has none yet.
 find_folder() {
+  dir="${2:-$FOLDER}"
   for m in "$MOUNTS"/*; do
     [ -d "$m" ] || continue
     is_mounted "$m" || continue
-    if [ ! -d "$m/$FOLDER" ]; then
+    if [ ! -d "$m/$dir" ]; then
       [ "$1" = create ] || continue
-      mkdir "$m/$FOLDER" 2>/dev/null || continue
+      mkdir "$m/$dir" 2>/dev/null || continue
     fi
-    [ -w "$m/$FOLDER" ] || continue
-    printf '%s' "$m/$FOLDER"
+    [ -w "$m/$dir" ] || continue
+    printf '%s' "$m/$dir"
     return 0
   done
   return 1
@@ -51,21 +68,35 @@ first_bytes() {
   fi
 }
 
-# Only names this script makes: day<1-14>-<digits>-<digits>-<digits>.jpg|png
+# Only names this script makes: day<1-14>-<digits>-<digits>-<digits>.jpg|png, or wall-<digits>-<digits>-<digits>.jpg|png
 valid_name() {
   case "$1" in
     *[!a-z0-9.-]* | *..* | .*) return 1 ;;
   esac
   case "$1" in
+    wall-[0-9]*-[0-9]*-[0-9]*.jpg | wall-[0-9]*-[0-9]*-[0-9]*.png) return 0 ;;
     day[1-9]-[0-9]*-[0-9]*-[0-9]*.jpg | day[1-9]-[0-9]*-[0-9]*-[0-9]*.png) return 0 ;;
     day1[0-4]-[0-9]*-[0-9]*-[0-9]*.jpg | day1[0-4]-[0-9]*-[0-9]*-[0-9]*.png) return 0 ;;
   esac
   return 1
 }
 
+# A caption as the page sends it: percent-encoded, so it can only hold letters, digits and %._~-
+valid_caption() {
+  case "$1" in
+    *[!A-Za-z0-9%._~-]*) return 1 ;;
+  esac
+  [ "${#1}" -le "$MAX_CAPTION" ]
+}
+
 upload() {
+  caption=""
   case "$QUERY_STRING" in
-    day=[1-9] | day=1[0-4]) day="${QUERY_STRING#day=}" ;;
+    day=[1-9] | day=1[0-4]) day="${QUERY_STRING#day=}"; prefix="day$day"; dir="$FOLDER" ;;
+    wall)
+      prefix="wall"; dir="$WALL_FOLDER"; caption="${HTTP_X_CAPTION:-}"
+      valid_caption "$caption" || reply "400 Bad Request" '{"ok":false,"error":"bad-caption"}'
+      ;;
     *) reply "400 Bad Request" '{"ok":false,"error":"bad-day"}' ;;
   esac
   len="$CONTENT_LENGTH"
@@ -74,7 +105,7 @@ upload() {
   esac
   [ "${#len}" -le 9 ] && [ "$len" -gt 0 ] && [ "$len" -le "$MAX_BYTES" ] ||
     reply "413 Payload Too Large" '{"ok":false,"error":"too-big"}'
-  folder="$(find_folder create)" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
+  folder="$(find_folder create "$dir")" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
 
   tmp="$folder/.upload-$$"
   trap 'rm -f "$tmp"' EXIT
@@ -86,8 +117,11 @@ upload() {
     89504e47) ext=png ;;
     *) reply "415 Unsupported Media Type" '{"ok":false,"error":"not-a-photo"}' ;;
   esac
-  name="day$day-$(date +%Y%m%d-%H%M%S)-$$.$ext"
-  mv "$tmp" "$folder/$name" || reply "500 Internal Server Error" '{"ok":false,"error":"write-failed"}'
+  name="$prefix-$(date +%Y%m%d-%H%M%S)-$$.$ext"
+  if [ -n "$caption" ]; then
+    printf '%s' "$caption" > "$folder/$name.txt" 2>/dev/null || reply "500 Internal Server Error" '{"ok":false,"error":"write-failed"}'
+  fi
+  mv "$tmp" "$folder/$name" || { rm -f "$folder/$name.txt"; reply "500 Internal Server Error" '{"ok":false,"error":"write-failed"}'; }
   reply "201 Created" "{\"ok\":true,\"name\":\"$name\"}"
 }
 
@@ -102,10 +136,29 @@ list() {
   reply "200 OK" "{\"ok\":true,\"drive\":true,\"photos\":[$out]}"
 }
 
+wall_list() {
+  folder="$(find_folder "" "$WALL_FOLDER")" || {
+    has_drive && reply "200 OK" '{"ok":true,"drive":true,"posts":[]}'
+    reply "200 OK" '{"ok":true,"drive":false,"posts":[]}'
+  }
+  out=""
+  for f in "$folder"/wall-*; do
+    n="${f##*/}"
+    case "$n" in *.txt) continue ;; esac
+    [ -f "$f" ] && valid_name "$n" || continue
+    c=""
+    [ -f "$f.txt" ] && c="$(head -c "$MAX_CAPTION" "$f.txt")"
+    valid_caption "$c" || c=""
+    out="$out${out:+,}{\"name\":\"$n\",\"caption\":\"$c\"}"
+  done
+  reply "200 OK" "{\"ok\":true,\"drive\":true,\"posts\":[$out]}"
+}
+
 photo() {
   n="${QUERY_STRING#photo=}"
   valid_name "$n" || reply "400 Bad Request" '{"ok":false,"error":"bad-name"}'
-  folder="$(find_folder)" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
+  case "$n" in wall-*) dir="$WALL_FOLDER" ;; *) dir="$FOLDER" ;; esac
+  folder="$(find_folder "" "$dir")" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
   [ -f "$folder/$n" ] || reply "404 Not Found" '{"ok":false,"error":"not-found"}'
   case "$n" in *.png) type=image/png ;; *) type=image/jpeg ;; esac
   size="$(wc -c < "$folder/$n" | tr -d ' ')"
@@ -115,8 +168,9 @@ photo() {
 }
 
 case "$REQUEST_METHOD:$QUERY_STRING" in
-  POST:day=*) upload ;;
+  POST:day=* | POST:wall) upload ;;
   GET:list) list ;;
+  GET:wall-list) wall_list ;;
   GET:photo=*) photo ;;
   *) reply "405 Method Not Allowed" '{"ok":false,"error":"not-allowed"}' ;;
 esac
