@@ -88,6 +88,14 @@
             <span><strong>Movie night</strong><small>Family Cinema · on the travel router's Wi-Fi</small></span>
           </a>
         </div>
+        <section id="announcements" class="announcements" aria-label="Family notices">
+          <div class="feed-head">
+            <h2>Family notices</h2>
+            <span class="note small">One-way updates from a parent</span>
+          </div>
+          <p id="announcements-mode" class="note small"></p>
+          <div id="announcements-list" class="notices"></div>
+        </section>
       </section>
 
       <section id="map" class="view" aria-label="Ship map">
@@ -251,11 +259,16 @@
       <h2 id="packing-title">Packing list</h2>
       <ul id="packing-list" class="packing"></ul>
       <form id="packing-form" class="row-form">
+        <label class="sr-only" for="packing-category">List</label>
+        <select id="packing-category"></select>
         <label class="sr-only" for="packing-label">New item</label>
         <input id="packing-label" maxlength="200" autocomplete="off" placeholder="Add an item">
+        <label class="sr-only" for="packing-assignee">Assign to</label>
+        <select id="packing-assignee"></select>
         <button class="btn primary" type="submit">Add</button>
       </form>
       <p id="packing-note" class="note bad" role="alert"></p>
+      <p class="note small">A child can tick their own items or items a parent assigns to them. Only a parent can rename, re-assign or remove an item.</p>
       <button class="btn ghost" type="button" data-close>Done</button>
     </div>
   </section>
@@ -301,6 +314,15 @@
       <p id="cabin-code" class="code" hidden></p>
       <button id="hide-code" class="btn ghost" type="button" hidden>Hide code</button>
       <p id="cabin-note" class="note" role="status"></p>
+
+      <h3>Family notices</h3>
+      <p class="note">One-way trip updates for every phone. This is not chat: there are no replies and no delivery receipt. Notices show after each phone syncs and stay readable offline.</p>
+      <form id="announcement-form" class="stack">
+        <label class="sr-only" for="announcement-text">Family notice</label>
+        <textarea id="announcement-text" maxlength="1000" rows="3" placeholder="e.g. Meet at the cabin at 5pm — dinner is at 6:30."></textarea>
+        <button class="btn primary" type="submit">Post notice</button>
+      </form>
+      <p id="announcement-note" class="note" role="status"></p>
 
       <h3>Emergency contacts</h3>
       <p class="note">These show in Safety &amp; help on every family phone, even offline. Only a parent can change them.</p>

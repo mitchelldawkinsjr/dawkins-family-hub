@@ -31,7 +31,9 @@ configuration and test suites is [../docs/README.md](../docs/README.md).
 `web/travel/` is the separate travel companion PWA, not part of the router
 dashboard bundle. Its M1 stream map — shared itinerary, offline wallet, safety
 center and Starlink connectivity — is in
-[../docs/README.md](../docs/README.md#travel-m1--core-travel-tools), and its
+[../docs/README.md](../docs/README.md#travel-m1--core-travel-tools), its M2
+family-organization map (packing checklists and one-way notices) is in
+[../docs/README.md](../docs/README.md#travel-m2--family-organization), and its
 suites run through the same `npm test` entry point.
 
 ## Run it

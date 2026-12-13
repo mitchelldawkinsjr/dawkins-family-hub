@@ -382,9 +382,24 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: not-allowed; }
   display: flex; align-items: center; gap: 0.6rem; min-height: 48px;
   padding: 0.3rem 0.7rem; border-radius: 14px; background: var(--surface);
 }
-.packing label { flex: 1; display: flex; align-items: center; gap: 0.6rem; }
-.packing li.packed span { text-decoration: line-through; color: var(--ink-soft); }
+.packing label { flex: 1; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.packing li.packed .packing-label { text-decoration: line-through; color: var(--ink-soft); }
+.packing .assignee, .packing .tag { font-size: 0.78rem; color: var(--ink-soft); }
+.packing .assign-select, .row-form select {
+  min-height: 40px; max-width: 11rem; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 0 0.5rem;
+}
 .devices .device-name { flex: 1; }
+
+.announcements { margin-top: 1rem; }
+.notices { display: grid; gap: 0.5rem; }
+.notice {
+  margin: 0; padding: 0.7rem 0.9rem; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.notice-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin: 0 0 0.25rem; }
+.notice-head time { font-size: 0.8rem; color: var(--ink-soft); }
+.notice-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 76px); z-index: 20;

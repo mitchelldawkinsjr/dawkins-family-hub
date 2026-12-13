@@ -55,8 +55,9 @@ module, so the browser and service cannot disagree:
 |------|-----------------|-----------------|
 | `trip` | `title` (≤120 chars) | `destination` (≤120), `startDate` (`YYYY-MM-DD` or empty), `notes` (≤2000) |
 | `journal-entry` | `tripId` (id), `text` (≤4000), `at` (epoch ms integer) | `who` (≤60, display name) |
-| `packing-item` | `tripId` (id), `label` (≤200), `packed` (boolean) | — |
+| `packing-item` (M2 WS5) | `tripId` (id), `label` (≤200), `packed` (boolean) | `category` (`documents`, `clothing`, `gear`, `toiletries`, `prep`, `other`), `assignedTo` (enrolled device id, ≤64) |
 | `check-in` | `tripId` (id), `place` (≤120), `at` (epoch ms integer) | `who` (≤60, display name) |
+| `announcement` (M2 WS5) | `tripId` (id), `text` (≤1000), `at` (epoch ms integer) | `who` (≤60, display name), `pinned` (boolean) |
 | `itinerary-day` (M1 WS2) | `tripId`, `date` (`YYYY-MM-DD`), `timeZone` (IANA) | `title` (≤120), `notes` (≤2000) |
 | `itinerary-activity` (M1 WS2) | `tripId`, `date`, `timeZone`, `title` (≤160) | `startTime`/`endTime` (`HH:MM`, ordered), `location` (≤160), `address` (≤300), `notes` |
 | `meeting-point` (M1 WS2) | `tripId`, `timeZone`, `label` (≤120), `emergency` (boolean) | `date`, `time`, `address` (≤300), `instructions` (≤2000) |
@@ -69,14 +70,28 @@ module, so the browser and service cannot disagree:
 and packing items, a child device may create it (only its own) but never
 tombstone it.
 
-`check-in` and the itinerary, wallet and safety types are additive within
-schema v1: an older build quarantines a type it does not know. A trip also gains
-the optional `countryCode` (M1 WS4) and `uplink` (M1 WS6) fields. `confirmation` and
-document `number` are **sensitive fields**: the wallet stores them so it works
-offline, masks them until an explicit reveal, and the service omits them from a
-child or anonymous pull. A parent edit pushed from a redacted copy keeps the
-stored value unless the parent explicitly blanks it; the M1 stream map and the
-file/route configuration footprint are in
+`packing-item` is shared and may be assigned to one enrolled device. A child
+may add their own item and may tick the completion box on an item they authored
+or that a parent assigned to them; a child cannot rename, re-categorise,
+re-assign, move or tombstone an item. Only a parent creates, edits or assigns
+shared items. The render order is deterministic (category, unpacked first,
+label, id) so two devices holding the same records show the same checklist.
+
+`announcement` is a parent-authored, one-way trip notice. It is deliberately
+**not chat**: there is no recipient list, reply field, read receipt or delivery
+state. A parent may create, edit or tombstone one; a child may only read it.
+Notices are ordinary synced records, so the last notice a phone pulled stays
+readable offline. The UI labels it a saved notice and states that delivery
+cannot be confirmed.
+
+`check-in` and the itinerary, wallet, safety and M2 organization types are
+additive within schema v1: an older build quarantines a type it does not know. A
+trip also gains the optional `countryCode` (M1 WS4) and `uplink` (M1 WS6)
+fields. `confirmation` and document `number` are **sensitive fields**: the wallet
+stores them so it works offline, masks them until an explicit reveal, and the
+service omits them from a child or anonymous pull. A parent edit pushed from a
+redacted copy keeps the stored value unless the parent explicitly blanks it; the
+M1 stream map and the file/route configuration footprint are in
 [../README.md](../README.md#travel-m1--core-travel-tools).
 
 - `id` is a UUID (hyphenated); `familyId` and `updatedBy` are **re-stamped
@@ -126,7 +141,11 @@ Authorization matrix (enforced in `authorizeMutation()` before any merge):
 | Operation | Parent | Child |
 |-----------|--------|-------|
 | Create/edit/tombstone trips | ✅ | ❌ |
-| Append own journal entry / packing item | ✅ | ✅ |
+| Append own journal entry | ✅ | ✅ |
+| Add own packing item | ✅ | ✅ |
+| Tick a packing item they authored or were assigned | ✅ | ✅ |
+| Rename/re-categorise/re-assign/move any packing item | ✅ | ❌ |
+| Create/edit/tombstone family announcements | ✅ | ❌ |
 | Edit another device's record | ✅ | ❌ |
 | Tombstone any record | ✅ | ❌ |
 | Mint enrollment codes / revoke devices | ✅ | ❌ |
@@ -201,6 +220,14 @@ Consequences:
 - There is no automatic field-level merge. Trips and journal text are
   whole-record conflicts; the loser is surfaced rather than silently lost.
   Journal and packing records are append-mostly, so collisions are rare.
+- A checklist tick is a normal version bump on the whole packing record. When
+  two devices tick the same item at the same version, the later `updatedAt`
+  wins and the other device receives `superseded` plus the authoritative
+  record. A child may only send a tick that leaves label, category, trip and
+  assignment byte-for-byte unchanged, so a stale child write cannot re-assign
+  or rename an item.
+- Announcements follow the same whole-record rule. An older notice cannot
+  resurrect over a newer one, and no record carries a delivery/read state.
 
 ## 6. Schema/version policy
 
@@ -216,6 +243,10 @@ Consequences:
 - The M1 itinerary, wallet and safety types are additive: the envelope and
   merge rules did not change, so `SCHEMA_VERSION` stays `1` and no migration is
   required. An older device quarantines an unknown type rather than merging it.
+- The M2 packing fields (`category`, `assignedTo`) are optional additions to an
+  existing type, and `announcement` is a new additive type. Schema stays `1`;
+  no migration is required. A build that predates the notice type quarantines
+  it instead of rendering or merging it.
 - The service also validates every record/changelog entry when restoring
   persisted state; corrupt state refuses to start instead of silently seeding
   bad data.
@@ -282,6 +313,12 @@ Offline lifecycle proven by `tests/travel/offline-cold-start.test.mjs`:
    outbox, and no passcode/enrollment code/token appears in storage or cache.
 3. Online again: sign in, outbox flushes, server cursor advances, local cache
    contains the synced entry.
+
+The M2 organization view extends the same lifecycle: packing items and the last
+synced notices render from the cache with no LAN, a tick queues in the outbox,
+and the notice line says "offline — showing the last saved notices" rather than
+claiming a message was delivered. See
+[`tests/ws5-packing/packing-app.test.mjs`](../../tests/ws5-packing/packing-app.test.mjs).
 
 ## 9. No WAN exposure
 
