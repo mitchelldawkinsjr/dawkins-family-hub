@@ -24,6 +24,9 @@ const execFileP = promisify(execFile);
 export const VIDEO_EXTS = new Set([".mp4", ".m4v", ".webm", ".mkv", ".avi", ".mov", ".ts", ".wmv"]);
 const POSTERS = ["poster.jpg", "folder.jpg", "cover.jpg", "poster.png"];
 const SKIP = /^(\.|\$RECYCLE\.BIN$|System Volume Information$|extrafanart$|metadata$)|sample/i;
+/** Folders kept out of the cinema on purpose (private family videos). The files stay on the drive. */
+export const BLOCKED = ["jellyfin-media/home-videos/MDII Birth VIdeos/"];
+export const isBlocked = (rel) => BLOCKED.some((p) => `${rel}/`.startsWith(p) || rel.startsWith(p));
 
 export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -55,6 +58,7 @@ async function walk(abs, rel, out) {
   for (const e of entries) {
     if (SKIP.test(e.name)) continue;
     const r = rel ? `${rel}/${e.name}` : e.name;
+    if (isBlocked(r)) continue;
     if (e.isDirectory()) await walk(join(abs, e.name), r, out);
     else if (VIDEO_EXTS.has(extname(e.name).toLowerCase())) out.videos.push(r);
     else if (POSTERS.includes(e.name.toLowerCase())) out.posters.set(rel, r);

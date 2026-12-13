@@ -165,3 +165,19 @@ test("applyPosterMap prefers the folder, falls back to the first file, and stays
   assert.ok(js.includes('"t":"Bluey \\u003c3","y":"2018"')); // Jellyfin names are escaped too
   assert.ok(js.includes('"t":"Moana","y":"2016"')); // empty Jellyfin title keeps the parsed one
 });
+
+test("blocked folders (the birth videos) never reach the cinema; look-alike names do", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "cinema-block-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const put = async (rel) => { await mkdir(join(root, rel, ".."), { recursive: true }); await writeFile(join(root, rel), "x"); };
+  await put("jellyfin-media/home-videos/MDII Birth VIdeos/VID00015.MP4");
+  await put("jellyfin-media/home-videos/MDII Birth VIdeos/poster.jpg");
+  await put("jellyfin-media/home-videos/Beach Day/clip.mp4");
+  await put("jellyfin-media/movies/Jurassic World Rebirth (2025)/Jurassic World Rebirth (2025).mp4");
+  const data = libraryData(await scanLibrary(root, "jellyfin-media"), "now");
+  const files = data.titles.flatMap((x) => x.f);
+  assert.ok(!files.some((f) => /Birth VIdeos/.test(f)), "birth videos left out");
+  assert.ok(!data.titles.some((x) => x.t === "MDII Birth VIdeos"));
+  assert.ok(files.includes("jellyfin-media/home-videos/Beach Day/clip.mp4"));
+  assert.ok(files.some((f) => /Jurassic World Rebirth/.test(f)), "a title that only contains 'birth' stays");
+});
