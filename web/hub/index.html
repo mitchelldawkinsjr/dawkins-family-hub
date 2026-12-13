@@ -99,8 +99,19 @@
     </section>
 
     <section id="postcards" class="view" aria-label="Postcards" hidden>
-      <div class="page-head">
+      <div class="board-hero">
         <h2 class="page-title">Postcards</h2>
+        <p>Photos from everyone, wherever you are on the ship. Newest first.</p>
+        <label class="btn secondary file-btn">🌴 Post a photo
+          <input id="board-file" type="file" accept="image/*">
+        </label>
+        <p id="board-status" class="board-status" role="status"></p>
+      </div>
+      <div id="postcard-board" class="board"></div>
+      <p class="note small">Saved on the router's hard drive, so everyone on the family Wi-Fi sees them. No internet needed.</p>
+
+      <div class="page-head">
+        <h2 class="section-title">My stories</h2>
         <a class="pill" href="#story">✏️ Add story</a>
       </div>
       <div id="postcard-days" class="postcards"></div>

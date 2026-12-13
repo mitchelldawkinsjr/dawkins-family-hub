@@ -180,3 +180,33 @@ dialog::backdrop { background: rgb(11 60 73 / 45%); }
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.5rem; }
 .photo-grid img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); }
+
+/* Postcards board: everyone's photos, newest first, as a two-column masonry of polaroids. */
+.board-hero { position: relative; overflow: hidden; margin: 0.25rem 0 1rem; padding: 1.1rem 1.1rem 1.6rem; border-radius: 28px; color: #fff;
+  background: linear-gradient(160deg, #ff7a59 0%, #ffb547 30%, #00b8c4 62%, #007c91 100%); }
+.board-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; opacity: 0.55;
+  background: radial-gradient(circle at 12px -6px, transparent 13px, #fff 14px) 0 0 / 24px 18px repeat-x; }
+.board-hero .page-title { margin: 0; font-size: 2.1rem; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+.board-hero p { margin: 0.2rem 0 0; font-size: 0.95rem; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2); }
+.board-hero .btn { margin-top: 0.75rem; }
+.board-hero .board-status:empty { display: none; }
+.board-status { margin: 0.5rem 0 0; padding: 0.4rem 0.75rem; border-radius: 14px; background: rgba(0, 0, 0, 0.22); font-size: 0.9rem; }
+.board { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: start; }
+.board-col { display: grid; gap: 0.75rem; }
+.board-empty { grid-column: 1 / -1; }
+.pin { position: relative; margin: 0; padding: 0.5rem 0.5rem 0.6rem; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--line); border-bottom: 4px solid var(--pin-lip, var(--teal-strong)); box-shadow: 0 6px 14px rgba(11, 60, 73, 0.12); }
+.board-col:first-child .pin { transform: rotate(-0.8deg); }
+.board-col:last-child .pin { transform: rotate(0.8deg); }
+.pin a { display: block; }
+.pin img { display: block; width: 100%; height: auto; min-height: 90px; border-radius: 10px; background: var(--surface-mid); }
+.pin figcaption { display: grid; gap: 0.1rem; margin-top: 0.45rem; }
+.pin figcaption strong { font: 1.05rem/1.15 var(--head); }
+.pin figcaption time { font-size: 0.75rem; color: var(--ink-soft); }
+.pin .stamp { position: absolute; top: 0.2rem; right: 0.2rem; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
+  background: var(--pin-soft, var(--sky)); border: 2px dashed var(--pin-lip, var(--teal-strong)); font-size: 1.1rem; transform: rotate(8deg); }
+.tint-0 { --pin-lip: var(--teal-strong); --pin-soft: var(--sky); }
+.tint-1 { --pin-lip: var(--coral-strong); --pin-soft: var(--coral-soft); }
+.tint-2 { --pin-lip: #e09a00; --pin-soft: var(--mango-soft); }
+.tint-3 { --pin-lip: #2f9e5b; --pin-soft: var(--ok-soft); }
+@media (prefers-reduced-motion: reduce) { .pin { transform: none !important; } }

@@ -52,6 +52,28 @@ export function groupPhotos(names, trip) {
 
 export const photoSrc = (name) => `${PHOTO_URL}?photo=${encodeURIComponent(name)}`;
 
+// The Postcards board: every saved photo, newest first, by the router's clock in the name.
+const STAMP = /-(\d{8})-(\d{6})-(\d+)\.(jpg|png)$/;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function postedAt(name) {
+  const m = STAMP.exec(String(name));
+  if (!m) return "";
+  const [, d, t] = m;
+  const h = Number(t.slice(0, 2));
+  return `${MONTHS[Number(d.slice(4, 6)) - 1]} ${Number(d.slice(6))} · ${h % 12 || 12}:${t.slice(2, 4)} ${h < 12 ? "am" : "pm"}`;
+}
+export function boardPhotos(names, trip) {
+  const choices = dayChoices(trip);
+  return names
+    .filter((name) => photoDayOf(name))
+    .map((name) => {
+      const [, d, t, pid] = STAMP.exec(name);
+      const day = photoDayOf(name);
+      return { name, day, label: choices.find((c) => c.day === day)?.label || `Day ${day}`, when: postedAt(name), key: `${d}${t}${pid.padStart(10, "0")}` };
+    })
+    .sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
+}
+
 // What to tell the family after an upload.
 export function uploadMessage(status, error) {
   if (status === 201) return "Saved to the router's hard drive.";
@@ -59,6 +81,27 @@ export function uploadMessage(status, error) {
   if (error === "not-a-photo") return "That file isn't a JPEG or PNG photo, so it wasn't saved.";
   if (error === "too-big") return "That photo is over 25 MB, so it wasn't saved.";
   return "The photo wasn't saved. Check you're on the family Wi-Fi and try again.";
+}
+
+// Sends one photo to the router for a trip day; returns what to tell the family.
+async function postPhoto(file, day) {
+  if (file.size > MAX_PHOTO_BYTES) return uploadMessage(413, "too-big");
+  try {
+    const res = await fetch(`${PHOTO_URL}?day=${encodeURIComponent(day)}`, {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    return uploadMessage(res.status, data.error);
+  } catch {
+    return uploadMessage(0);
+  }
+}
+
+async function fetchList() {
+  const res = await fetch(`${PHOTO_URL}?list`, { cache: "no-store" });
+  return res.json();
 }
 
 function boot() {
@@ -80,8 +123,7 @@ function boot() {
     list.replaceChildren();
     let data;
     try {
-      const res = await fetch(`${PHOTO_URL}?list`, { cache: "no-store" });
-      data = await res.json();
+      data = await fetchList();
     } catch {
       status.textContent = "Can't reach the router. Check you're on the family Wi-Fi.";
       return;
@@ -123,23 +165,8 @@ function boot() {
   input.addEventListener("change", async () => {
     const file = input.files && input.files[0];
     if (!file) return;
-    if (file.size > MAX_PHOTO_BYTES) {
-      status.textContent = uploadMessage(413, "too-big");
-      input.value = "";
-      return;
-    }
     status.textContent = "Saving…";
-    try {
-      const res = await fetch(`${PHOTO_URL}?day=${encodeURIComponent(select.value)}`, {
-        method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      const data = await res.json().catch(() => ({}));
-      status.textContent = uploadMessage(res.status, data.error);
-    } catch {
-      status.textContent = uploadMessage(0);
-    }
+    status.textContent = await postPhoto(file, select.value);
     input.value = "";
     load();
   });
@@ -151,4 +178,80 @@ function boot() {
   refresh();
 }
 
+const STAMPS = ["🌴", "🐠", "🌺", "🐚", "☀️", "🦜"];
+
+function bootBoard() {
+  const $ = (id) => document.getElementById(id);
+  const board = $("postcard-board");
+  const input = $("board-file");
+  const status = $("board-status");
+  const note = (text) => {
+    const p = document.createElement("p");
+    p.className = "note board-empty";
+    p.textContent = text;
+    board.append(p);
+  };
+
+  async function load() {
+    let data;
+    try {
+      data = await fetchList();
+    } catch {
+      board.replaceChildren();
+      note("Can't reach the router. Check you're on the family Wi-Fi.");
+      return;
+    }
+    board.replaceChildren();
+    if (!data.drive) return note("The router's hard drive isn't plugged in, so there are no photos to show.");
+    const photos = boardPhotos(data.photos || [], TRIP);
+    if (!photos.length) return note("No photos yet. Be the first: tap \"Post a photo\".");
+    // Two columns filled alternately, so reading across a row stays newest first.
+    const cols = [0, 1].map(() => {
+      const col = document.createElement("div");
+      col.className = "board-col";
+      board.append(col);
+      return col;
+    });
+    photos.forEach((p, i) => {
+      const card = document.createElement("figure");
+      card.className = `pin tint-${i % 4}`;
+      const link = document.createElement("a");
+      link.href = photoSrc(p.name);
+      const img = document.createElement("img");
+      img.src = photoSrc(p.name);
+      img.loading = "lazy";
+      img.alt = `Photo from ${p.label}, posted ${p.when}`;
+      link.append(img);
+      const stamp = document.createElement("span");
+      stamp.className = "stamp";
+      stamp.setAttribute("aria-hidden", "true");
+      stamp.textContent = STAMPS[i % STAMPS.length];
+      const cap = document.createElement("figcaption");
+      const where = document.createElement("strong");
+      where.textContent = p.label;
+      const when = document.createElement("time");
+      when.textContent = p.when;
+      cap.append(where, when);
+      card.append(link, stamp, cap);
+      cols[i % 2].append(card);
+    });
+  }
+
+  input.addEventListener("change", async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    status.textContent = "Posting…";
+    status.textContent = await postPhoto(file, defaultDay(TRIP));
+    input.value = "";
+    load();
+  });
+
+  const refresh = () => {
+    if (location.hash === "#postcards") load();
+  };
+  window.addEventListener("hashchange", refresh);
+  refresh();
+}
+
 if (typeof document !== "undefined" && document.getElementById("photos")) boot();
+if (typeof document !== "undefined" && document.getElementById("postcard-board")) bootBoard();

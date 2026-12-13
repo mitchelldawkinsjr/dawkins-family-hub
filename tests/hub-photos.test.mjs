@@ -154,3 +154,30 @@ test("the photos page only talks to the router's own script", () => {
   assert.match(html, /id="photos"/);
   assert.match(html, /src="\.\/photos\.js"/);
 });
+
+import { boardPhotos, postedAt } from "../web/hub/photos.js";
+import { TRIP as BOARD_TRIP } from "../web/hub/trip.js";
+
+test("Postcards board: every photo, newest first across days, with a readable posted time", () => {
+  const names = [
+    "day4-20261222-091500-12.jpg",
+    "day12-20261230-180501-7.png",
+    "day4-20261222-091500-130.jpg",
+    "day2-20261220-000100-5.jpg",
+    "../etc/passwd",
+    "day4-notaname.jpg",
+  ];
+  const board = boardPhotos(names, BOARD_TRIP);
+  assert.deepEqual(board.map((p) => p.name), [
+    "day12-20261230-180501-7.png",
+    "day4-20261222-091500-130.jpg",
+    "day4-20261222-091500-12.jpg",
+    "day2-20261220-000100-5.jpg",
+  ]);
+  assert.equal(board[0].day, 12);
+  assert.match(board[1].label, /^Day 4/);
+  assert.equal(postedAt("day4-20261222-091500-12.jpg"), "Dec 22 · 9:15 am");
+  assert.equal(postedAt("day12-20261230-180501-7.png"), "Dec 30 · 6:05 pm");
+  assert.equal(postedAt("day2-20261220-000100-5.jpg"), "Dec 20 · 12:01 am");
+  assert.equal(postedAt("nope"), "");
+});
