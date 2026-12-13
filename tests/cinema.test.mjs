@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseTitle, encodePath, scanLibrary, renderPage } from "../scripts/build-cinema.mjs";
+import { parseTitle, encodePath, scanLibrary, renderPage, libraryData, renderLibrary, makeThumbs } from "../scripts/build-cinema.mjs";
 import { mediaPath, parseRange, createCinemaServer } from "../scripts/serve-cinema.mjs";
 
 test("parseTitle handles Jellyfin folders and scene names", () => {
@@ -46,17 +46,55 @@ test("scanLibrary groups movies and shows, finds posters, skips non-video", asyn
   assert.equal(bluey.files.length, 2);
 });
 
-test("renderPage escapes hostile file names and only offers browser play for mp4", async (t) => {
+test("library.js carries every title as data and cannot break out of its script", async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
-  const html = renderPage(await scanLibrary(root, "jellyfin-media"), {
-    mediaBase: "http://192.168.8.1/cinema/media/", smbBase: "smb://192.168.8.1/Movies/", generatedAt: "now",
+  const data = libraryData(await scanLibrary(root, "jellyfin-media"), "now");
+  const moana = data.titles.find((x) => x.t === "Moana");
+  assert.deepEqual(moana, {
+    t: "Moana", y: "2016", k: "movie", s: "movies",
+    p: "media/jellyfin-media/movies/Moana (2016)/poster.jpg", f: ["jellyfin-media/movies/Moana (2016)/Moana (2016).mp4"],
   });
-  assert.ok(!html.includes("<img src=x"));
-  assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
-  assert.ok(html.includes('href="http://192.168.8.1/cinema/media/jellyfin-media/movies/Moana%20(2016)/Moana%20(2016).mp4"'));
-  assert.equal((html.match(/▶ Play<\/a>/g) ?? []).length, 1);
-  assert.ok(html.includes("2 episodes"));
+  assert.equal(data.titles.find((x) => x.t === "Bluey").k, "show");
+  const js = renderLibrary(data);
+  assert.ok(!js.includes("<"), "no raw < anywhere, so no </script> or <img> survives");
+  const window = {};
+  new Function("window", js)(window); // it is plain data that parses back to the same thing
+  assert.deepEqual(window.CINEMA, data);
+});
+
+test("renderPage is a shell with cache-tagged assets, a strict CSP and no inline script", () => {
+  const html = renderPage({ v: { "cinema.js": "abc", "library.js": "def" }, generatedAt: "<now>" });
+  assert.ok(html.includes('src="cinema.js?v=abc"') && html.includes('src="library.js?v=def"'));
+  assert.ok(html.includes("script-src 'self'"));
+  assert.doesNotMatch(html, /<script>(?!<)/);
+  assert.doesNotMatch(html, /https?:\/\//, "no absolute URLs: works at any address");
+  assert.ok(html.includes("&lt;now&gt;"));
+  for (const id of ["surprise", "q", "grid", "continue-row", "show-head", "season-tabs", "episodes", "player", "video", "up-next", "pick"]) {
+    assert.ok(html.includes(`id="${id}"`), id);
+  }
+});
+
+test("makeThumbs only grabs frames for titles with no poster, and skips failures", async (t) => {
+  const root = await fixture();
+  const out = await mkdtemp(join(tmpdir(), "cinema-out-"));
+  t.after(() => Promise.all([rm(root, { recursive: true, force: true }), rm(out, { recursive: true, force: true })]));
+  const sections = await scanLibrary(root, "jellyfin-media");
+  const calls = [];
+  const made = await makeThumbs(sections, root, out, async (input, output, at) => {
+    calls.push([input.slice(root.length), at]);
+    if (input.includes("onerror")) return false; // pretend this file has no video stream
+    await writeFile(output, "jpg");
+    return true;
+  });
+  assert.equal(made, 1); // Bluey; Moana has a poster; the hostile name fails both tries
+  const bluey = sections.find((s) => s.name === "tv").items[0];
+  assert.match(bluey.posterUrl, /^posters\/thumb-[0-9a-f]{12}\.jpg$/);
+  assert.equal(calls.filter(([f]) => f.includes("onerror")).length, 2);
+  assert.ok(!sections.find((s) => s.name === "movies").items.find((i) => i.title === "Moana").posterUrl);
+  const again = [];
+  assert.equal(await makeThumbs(sections, root, out, async (input) => (again.push(input), false)), 0);
+  assert.ok(again.every((f) => f.includes("onerror")), "titles that got a thumb are not redone; failures retry");
 });
 
 test("mediaPath confines requests to the root", () => {
@@ -80,6 +118,8 @@ test("server serves the page and byte ranges to LAN clients", async (t) => {
   const page = join(root, "page");
   await mkdir(page);
   await writeFile(join(page, "index.html"), "<p>hi</p>");
+  await writeFile(join(page, "cinema.js"), "app();");
+  await writeFile(join(page, "posters.json"), "{}");
   const server = createCinemaServer({ pageDir: page, root });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   t.after(async () => { server.close(); await rm(root, { recursive: true, force: true }); });
@@ -90,6 +130,10 @@ test("server serves the page and byte ranges to LAN clients", async (t) => {
   assert.equal(await r.text(), "234");
   assert.equal((await fetch(base + "/media/..%2f..%2fetc/passwd")).status, 404);
   assert.equal((await fetch(base + "/", { method: "POST" })).status, 405);
+  const app = await fetch(base + "/cinema.js");
+  assert.equal(app.headers.get("content-type"), "text/javascript; charset=utf-8");
+  assert.equal(await app.text(), "app();");
+  assert.equal((await fetch(base + "/posters.json")).status, 404); // only the page's own files
 });
 
 test("mapRows maps Jellyfin paths onto drive paths and drops unsafe rows", async () => {
@@ -107,7 +151,7 @@ test("mapRows maps Jellyfin paths onto drive paths and drops unsafe rows", async
   ]);
 });
 
-test("applyPosterMap prefers the folder, falls back to the first file, and renders page-relative", async (t) => {
+test("applyPosterMap prefers the folder, falls back to the first file, and stays page-relative", async (t) => {
   const { applyPosterMap } = await import("../scripts/build-cinema.mjs");
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -115,9 +159,9 @@ test("applyPosterMap prefers the folder, falls back to the first file, and rende
     "jellyfin-media/tv/Bluey": { poster: "posters/b.jpg", title: "Bluey <3", year: "2018" },
     "jellyfin-media/movies/Moana (2016)/Moana (2016).mp4": { poster: "posters/m.jpg", title: "", year: "" },
   });
-  const html = renderPage(sections, { mediaBase: "http://h/media/", smbBase: "smb://h/M/", generatedAt: "now" });
-  assert.ok(html.includes('src="posters/b.jpg"'));
-  assert.ok(html.includes('src="posters/m.jpg"'));
-  assert.ok(html.includes("Bluey &lt;3 <small>2018</small>")); // Jellyfin names are escaped too
-  assert.ok(html.includes("Moana <small>2016</small>")); // empty Jellyfin title keeps the parsed one
+  const js = renderLibrary(libraryData(sections, "now"));
+  assert.ok(js.includes('"p":"posters/b.jpg"'));
+  assert.ok(js.includes('"p":"posters/m.jpg"'));
+  assert.ok(js.includes('"t":"Bluey \\u003c3","y":"2018"')); // Jellyfin names are escaped too
+  assert.ok(js.includes('"t":"Moana","y":"2016"')); // empty Jellyfin title keeps the parsed one
 });
