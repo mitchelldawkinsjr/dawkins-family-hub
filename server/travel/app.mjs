@@ -272,10 +272,16 @@ export function createTravelServer(rawConfig) {
 
   async function handlePull(req, res, url) {
     const anonymousView = config.openRead && !req.headers.authorization;
-    if (!anonymousView && !requireSession(req, res)) return;
+    const session = anonymousView ? null : requireSession(req, res);
+    if (!anonymousView && !session) return;
     const cursor = Number.parseInt(url.searchParams.get("cursor") ?? "0", 10);
     const limit = Number.parseInt(url.searchParams.get("limit") ?? "", 10);
-    const result = store.pull(Number.isNaN(cursor) ? 0 : cursor, Number.isNaN(limit) ? undefined : limit);
+    // Role decides redaction: only parents receive booking refs / document numbers.
+    const result = store.pull(
+      Number.isNaN(cursor) ? 0 : cursor,
+      Number.isNaN(limit) ? undefined : limit,
+      session?.role ?? null
+    );
     if (result.stale) {
       sendJson(res, 409, { error: "cursor_stale", resync: true });
       return;

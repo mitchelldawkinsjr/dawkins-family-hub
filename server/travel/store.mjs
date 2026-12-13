@@ -5,17 +5,29 @@
 //   * familyId and updatedBy are re-stamped from the authenticated session —
 //     a client can never claim another family or another device;
 //   * role rules (authorizeMutation) run BEFORE the merge, so a refused
-//     mutation never touches the store or burns a seq.
+//     mutation never touches the store or burns a seq;
+//   * only a parent session pulls SENSITIVE_FIELDS (booking references,
+//     document numbers); child and anonymous reads get copies without them.
 
 import {
   LIMITS,
   RecordError,
   SCHEMA_VERSION,
+  SENSITIVE_FIELDS,
   authorizeMutation,
   mergeRecords,
   recordBytes,
   validateEnvelope,
 } from "../../web/travel/lib/core.js";
+
+// Returns a copy without the sensitive fields; never mutates the stored record.
+export function redactForRole(record, role) {
+  const keys = SENSITIVE_FIELDS[record.type];
+  if (role === "parent" || !keys || !record.fields) return record;
+  const fields = { ...record.fields };
+  for (const key of keys) delete fields[key];
+  return { ...record, fields };
+}
 
 export function createFamilyStore({ familyId, limits = LIMITS }) {
   const records = new Map(); // recordId -> envelope
@@ -65,14 +77,16 @@ export function createFamilyStore({ familyId, limits = LIMITS }) {
 
   // --- queries --------------------------------------------------------------
 
-  function pull(cursor, limit) {
+  // role: the session role, or null for an anonymous openRead view (redacted).
+  function pull(cursor, limit, role = null) {
+    const redact = (record) => redactForRole(record, role);
     const page = Math.max(1, Math.min(limit ?? limits.maxPullPage, limits.maxPullPage));
     if (!Number.isInteger(cursor) || cursor < 0) cursor = 0;
     // Fresh device (or a cursor ahead of us): full snapshot of current state.
     // The family store is capped (maxRecordsPerFamily), so a snapshot is one
     // bounded response; pagination applies to delta pulls.
     if (cursor === 0 || cursor > seq) {
-      return { changes: [...records.values()], cursor: seq, snapshot: true, truncated: false };
+      return { changes: [...records.values()].map(redact), cursor: seq, snapshot: true, truncated: false };
     }
     // Delta pull from the changelog. If the client's cursor predates the
     // evicted log window, it must re-snapshot (client resets to cursor 0).
@@ -82,7 +96,7 @@ export function createFamilyStore({ familyId, limits = LIMITS }) {
     const pageEntries = entries.slice(0, page);
     const lastSeq = pageEntries.length > 0 ? pageEntries[pageEntries.length - 1].seq : cursor;
     return {
-      changes: pageEntries.map((entry) => entry.record),
+      changes: pageEntries.map((entry) => redact(entry.record)),
       cursor: lastSeq,
       snapshot: false,
       truncated: entries.length > pageEntries.length,

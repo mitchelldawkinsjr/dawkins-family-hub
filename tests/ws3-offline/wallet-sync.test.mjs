@@ -195,6 +195,61 @@ test("child and unauthenticated wallet mutations never reach the store", async (
   }
 });
 
+test("child and anonymous pulls never carry booking references or document numbers", async () => {
+  const { service, origin } = await startTravelServer({ openRead: true });
+  try {
+    const parent = await enrollParent(origin);
+    const flight = ticket();
+    await push(origin, parent.token, [flight]);
+    const child = await enrollChild(origin, parent.token, TEST_KID_PASSCODE);
+
+    // Snapshot pull as the child.
+    const snap = await apiFetch(origin, "/api/travel/sync/pull?cursor=0", { token: child.token });
+    assert.equal(snap.status, 200);
+    const childTicket = snap.json.changes.find((r) => r.id === flight.id);
+    assert.ok(childTicket, "child still sees the ticket itself");
+    assert.equal("confirmation" in childTicket.fields, false);
+    assert.equal(childTicket.fields.seat, "12A", "non-sensitive fields are kept");
+
+    // Delta pull as the child after a parent adds a passport.
+    const passport = document();
+    await push(origin, parent.token, [passport]);
+    const delta = await apiFetch(origin, `/api/travel/sync/pull?cursor=${snap.json.cursor}`, { token: child.token });
+    assert.equal(delta.status, 200);
+    assert.equal(delta.json.snapshot, false);
+    const childDoc = delta.json.changes.find((r) => r.id === passport.id);
+    assert.ok(childDoc);
+    assert.equal("number" in childDoc.fields, false);
+
+    // Anonymous openRead view is redacted the same way.
+    const anon = await fetch(origin + "/api/travel/sync/pull?cursor=0").then((r) => r.json());
+    for (const record of anon.changes) {
+      assert.equal("confirmation" in record.fields, false);
+      assert.equal("number" in record.fields, false);
+    }
+
+    // Parent pulls still receive the values (offline wallet must work).
+    const parentPull = await apiFetch(origin, "/api/travel/sync/pull?cursor=0", { token: parent.token });
+    const byId = new Map(parentPull.json.changes.map((r) => [r.id, r]));
+    assert.equal(byId.get(flight.id).fields.confirmation, "CONF-FLIGHT-7788");
+    assert.equal(byId.get(passport.id).fields.number, "P12345678");
+
+    // Redaction copies; the stored record is untouched.
+    assert.equal(service.store.getRecord(flight.id).fields.confirmation, "CONF-FLIGHT-7788");
+
+    // The child cannot push its redacted copy back over the parent's record.
+    const seqBefore = service.store.currentSeq();
+    const blanked = { ...childTicket, version: 2, updatedAt: 9_000 };
+    const refused = await push(origin, child.token, [blanked]);
+    assert.equal(refused.json.results[0].status, "rejected");
+    assert.equal(refused.json.results[0].reason, "role_forbidden");
+    assert.equal(service.store.currentSeq(), seqBefore);
+    assert.equal(service.store.getRecord(flight.id).fields.confirmation, "CONF-FLIGHT-7788");
+  } finally {
+    await stopTravelServer(service);
+  }
+});
+
 test("an invalid wallet record is rejected without burning a sequence", async () => {
   const { service, origin } = await startTravelServer();
   try {
