@@ -6,14 +6,14 @@
  "topPick": "Jetty Park Beach",
  "links": [
   {
-   "text": "Directions to Terminal 10 (Google Maps)",
-   "href": "https://www.google.com/maps/dir/?api=1&destination=Port+Canaveral+Cruise+Terminal+10%2C+9005+Charles+Rowland+Dr%2C+Cape+Canaveral%2C+FL+32920&travelmode=driving",
-   "note": "from where you are"
+   "text": "Map to Terminal 10",
+   "href": "https://www.google.com/maps/dir/?api=1&destination=9005+Charles+Rowland+Dr%2C+Cape+Canaveral%2C+FL+32920&travelmode=driving",
+   "note": "Port parking $20/day + tax"
   },
   {
-   "text": "Port parking prices & directions",
-   "href": "https://www.portcanaveral.com/Cruise/directions-parking",
-   "note": "$20/day + tax"
+   "text": "Map to Park N Cruise",
+   "href": "https://www.google.com/maps/dir/?api=1&destination=Park+N+Cruise%2C+1700+Sea+Ray+Dr%2C+Merritt+Island%2C+FL+32952&travelmode=driving",
+   "note": "$12.95/day · last shuttle 14:00"
   }
  ],
  "dock": {
@@ -266,5 +266,6 @@
   "https://cluballiance.aaa.com/the-extra-mile/advice/travel/closed-loop-cruise",
   "https://www.parkncruiseportcanaveral.com/"
  ],
- "researched": "2026-12-13"
+ "researched": "2026-12-13",
+ "goTimes": "Sat Dec 19: check-in from 14:00, ship sails 16:00. Back Sat Dec 26 at 07:00."
 }

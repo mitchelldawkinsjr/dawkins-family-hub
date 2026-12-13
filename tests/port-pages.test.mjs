@@ -125,7 +125,8 @@ test("port links: https on allowlisted hosts only, shown in the glance card", ()
   assert.deepEqual(safeLinks(links).map((l) => l.text), ["Map", "Port"]);
   const html = renderPortPage({ ...PORT, links }, TRIP, {});
   const glance = html.slice(html.indexOf('class="card glance"'), html.indexOf("</section>"));
-  assert.match(glance, /Getting there &amp; parking/);
+  assert.match(glance, /Getting there/);
+  assert.match(renderPortPage({ ...PORT, links, goTimes: "Check-in 14:00" }, TRIP, {}), /⏰ Check-in 14:00/);
   assert.match(glance, /href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;destination=X" rel="noopener noreferrer"/);
   assert.doesNotMatch(html, /evil\.example|javascript:|http:\/\/www/);
   assert.doesNotMatch(renderPortPage(PORT, TRIP, {}), /Getting there/, "no links, no section");
