@@ -1,0 +1,37 @@
+/* Family Cinema Lite: plain CSS for iOS 9-12 Safari. No grid, gap, custom properties or :is(). */
+[hidden] { display: none !important; }
+* { -webkit-box-sizing: border-box; box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; padding: 12px; background: #14121c; color: #f3eefc; font: 17px/1.4 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+a { color: #ffd27a; }
+h1 { font-size: 24px; margin: 4px 0 10px; }
+h2 { font-size: 20px; margin: 16px 0 8px; }
+h3 { font-size: 17px; margin: 16px 0 6px; color: #c9bfe6; }
+small { color: #a99fc4; font-weight: normal; }
+.top a { margin-left: 12px; font-size: 15px; }
+
+input[type="search"] { width: 100%; font-size: 17px; padding: 10px; border: 1px solid #4a4266; border-radius: 8px; background: #221e30; color: #f3eefc; -webkit-appearance: none; }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; }
+#filters { margin: 10px 0 4px; }
+#filters button { margin: 0 6px 6px 0; padding: 8px 14px; border: 1px solid #4a4266; border-radius: 18px; background: #221e30; }
+#filters button.on { background: #ffd27a; border-color: #ffd27a; color: #14121c; font-weight: bold; }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.row-btn { display: block; width: 100%; text-align: left; margin: 0 0 6px; padding: 12px; border: 0; border-radius: 8px; background: #2a2540; color: #f3eefc; text-decoration: none; }
+.ep.done .row-btn { color: #a99fc4; }
+.big { display: inline-block; margin: 0 8px 8px 0; padding: 12px 18px; border: 0; border-radius: 8px; background: #ffd27a; color: #14121c; font-weight: bold; }
+.ghost { background: #2a2540; color: #f3eefc; }
+
+#grid { font-size: 0; margin: 0 -1%; } /* font-size 0 removes the gaps between inline-blocks */
+.tile { display: inline-block; vertical-align: top; width: 31.33%; margin: 0 1% 14px; font-size: 14px; color: #f3eefc; text-decoration: none; }
+.tile img, .noposter { display: block; width: 100%; border-radius: 6px; background: #2a2540; }
+.noposter { height: 150px; line-height: 150px; text-align: center; font-size: 40px; }
+.tile .name { display: block; margin-top: 4px; font-weight: bold; }
+.tile .meta { display: block; color: #a99fc4; }
+@media (min-width: 600px) { .tile { width: 18%; } .noposter { height: 180px; line-height: 180px; } }
+
+#player { margin: 0 0 12px; padding: 10px; border-radius: 10px; background: #000; }
+#player video { display: block; width: 100%; max-height: 70vh; background: #000; }
+#now { margin: 0 0 8px; font-weight: bold; }
+#player .controls { margin-top: 8px; }
+footer { margin-top: 24px; color: #a99fc4; font-size: 13px; }
