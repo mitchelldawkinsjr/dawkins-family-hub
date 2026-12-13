@@ -28,6 +28,12 @@ configuration and test suites is [../docs/README.md](../docs/README.md).
 | `hub-service.mjs` | WS6 integrated LAN service: same static allowlist, real WS1 API, loopback/private-LAN bind only |
 | `deploy.mjs` | WS6 reversible deployment: versioned releases, SHA-256 manifests, verified backups, health-checked update/rollback; dry run by default |
 
+`web/travel/` is the separate travel companion PWA, not part of the router
+dashboard bundle. Its M1 stream map — shared itinerary, offline wallet, safety
+center and Starlink connectivity — is in
+[../docs/README.md](../docs/README.md#travel-m1--core-travel-tools), and its
+suites run through the same `npm test` entry point.
+
 ## Run it
 
 ```sh

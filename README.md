@@ -115,6 +115,26 @@ credentials or shell access. An offline cold start requires a trusted HTTPS
 origin; plain LAN HTTP and untrusted self-signed certificates are refused rather
 than presented as offline-capable.
 
+### Travel M1 — core travel tools
+
+The first travel milestone adds four streams on top of that service. It is
+separate from the router M1 above and adds no router-admin route, bind or
+dependency:
+
+- WS2 — shared itinerary and meeting points, with parent editing and a child
+  read-only schedule ([tests/ws2-shared](tests/ws2-shared));
+- WS3 — offline tickets, reservations and travel documents, with masked
+  references and parent/child redaction ([tests/ws3-offline](tests/ws3-offline));
+- WS4 — safety center and bundled country reference
+  ([tests/ws4-safety](tests/ws4-safety));
+- WS6 — Starlink Mini planning and LAN/uplink/internet connectivity awareness
+  ([tests/ws6-starlink](tests/ws6-starlink)).
+
+All four extend the existing `web/travel/` shell and run under the existing
+`npm test` entry point. The file, route, configuration and migration map —
+including the files each stream reuses without edits — is in
+[docs/README.md](docs/README.md).
+
 ## Quick start
 
 ```sh
