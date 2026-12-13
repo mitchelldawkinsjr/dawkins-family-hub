@@ -1,10 +1,15 @@
 // Trip details for the Family Hub. Parents: edit this file before the trip, then copy the hub to the router.
-// Times are SHIP time, 24-hour "HH:MM". Dates are "YYYY-MM-DD".
+// Times are local SHIP time, 24-hour "HH:MM". Dates are "YYYY-MM-DD".
+// allAboard: only fill it in once the ship's daily program gives it. Until then the hub says to check there.
 // The Wi-Fi password below is shown on the printable QR sheet: only put the real one on the router copy.
+// No names, birthdates, booking numbers or prices here: this page is open to anyone on the Wi-Fi.
 export const TRIP = {
-  sample: true, // set to false once the real details are filled in
+  sample: false,
   ship: "MSC Grandiosa",
-  cabin: "Cabin 11___ · Deck 11",
+  nights: 7,
+  cabin: "Cabin 5054 · ocean view",
+  dining: "Dinner: first seating",
+  timesNote: "All times are local ship times. MSC says they may change.",
   meetingSpot: "Our cabin. If you can't get there: Deck 5 Reception.",
   ask: "Any crew member in uniform, or Reception on Deck 5 (open 24 hours).",
   grownUps: [
@@ -13,10 +18,13 @@ export const TRIP = {
   ],
   wifi: { ssid: "Dawkins-Travel", password: "change-me-before-printing" },
   days: [
-    { date: "2026-12-12", title: "Cozumel, Mexico", allAboard: "23:30", events: [["08:00", "Arrive Cozumel"], ["18:30", "Dinner · La Perla Grigia (Deck 6)"], ["21:00", "Show · Broadway Theatre (Decks 5–6)"]] },
-    { date: "2026-12-13", title: "At sea", events: [["10:00", "Aquapark opens (Deck 19)"], ["18:30", "Dinner · La Perla Grigia (Deck 6)"], ["21:00", "Movie night in the cabin"]] },
-    { date: "2026-12-14", title: "Ocean Cay", allAboard: "17:30", events: [["08:00", "Arrive Ocean Cay"], ["12:00", "Beach lunch"], ["18:30", "Dinner"]] },
-    { date: "2026-12-15", title: "At sea", events: [["11:00", "Sportplex family hour (Deck 16)"], ["18:30", "Dinner"]] },
-    { date: "2026-12-16", title: "Home port · disembark", events: [["07:00", "Breakfast · Marketplace Buffet (Deck 15)"], ["08:30", "Leave the ship via Deck 5"]] },
+    { date: "2026-12-19", title: "Port Canaveral, FL · embark", depart: "16:00", events: [["14:00", "Check-in opens · Port Canaveral (Cape Canaveral)"], ["16:00", "Ship departs"]] },
+    { date: "2026-12-20", title: "Nassau, Bahamas", depart: "18:00", events: [["09:00", "Arrive Nassau"], ["18:00", "Ship departs Nassau"]] },
+    { date: "2026-12-21", title: "Ocean Cay MSC Marine Reserve, Bahamas", depart: "18:00", events: [["08:00", "Arrive Ocean Cay"], ["18:00", "Ship departs Ocean Cay"]] },
+    { date: "2026-12-22", title: "At sea", events: [] },
+    { date: "2026-12-23", title: "Puerto Plata, Dominican Republic", depart: "17:00", events: [["08:00", "Arrive Puerto Plata"], ["17:00", "Ship departs Puerto Plata"]] },
+    { date: "2026-12-24", title: "At sea", events: [] },
+    { date: "2026-12-25", title: "At sea · Christmas Day", events: [] },
+    { date: "2026-12-26", title: "Port Canaveral, FL · disembark", note: "Ship arrives 7:00 AM. Follow the ship's instructions for getting off.", events: [["07:00", "Arrive Port Canaveral"]] },
   ],
 };
