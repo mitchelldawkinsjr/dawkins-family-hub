@@ -1,0 +1,404 @@
+{
+ "port": "Nassau",
+ "country": "The Bahamas",
+ "flagCountry": "Bahamas",
+ "intro": "Nassau is the colorful capital of The Bahamas, and the ship docks right in the middle of town. You can walk to the Straw Market, a pirate museum and a town beach, or hop on a boat to an island beach day. It's a Sunday, so some shops open late and close early.",
+ "dock": {
+  "name": "Nassau Cruise Port (Prince George Wharf)",
+  "whereShipDocks": "One of 6 berths at Prince George Wharf, downtown. No tender boats. Every berth leads to the same terminal and Arrivals Plaza (shops, Junkanoo Museum, taxi stand, ferry). Ask the gangway crew which berth you're on.",
+  "walkToTown": "From the far berths the pier walk alone is about 10 min. Bay Street and the Straw Market are 2–5 min past the exit. MSC tour notes say the walk from ship to tour buses can be up to about 1 mile, so allow extra time with little ones."
+ },
+ "basics": [
+  {
+   "label": "Language",
+   "text": "English."
+  },
+  {
+   "label": "Currency",
+   "text": "Bahamian dollar (BSD), fixed 1:1 with the US dollar. US dollars are accepted everywhere; change may come back in Bahamian money."
+  },
+  {
+   "label": "Cash & cards",
+   "text": "Bring small US bills for the Straw Market, taxis and beach chairs. Cards work in most shops and restaurants. Some Atlantis outdoor areas take cards only."
+  },
+  {
+   "label": "Plugs",
+   "text": "Same as the US: types A/B, 120V."
+  },
+  {
+   "label": "Time zone",
+   "text": "Eastern Time (EST, UTC-5), same as Florida and the ship."
+  },
+  {
+   "label": "Getting around",
+   "text": "Downtown is walkable. Licensed taxis wait at the Arrivals Plaza: fares are by zone, quoted for 2 people, so agree the price first. A ferry to Paradise Island leaves from the port about every 30 min (9am–12pm per the port). Cars drive on the left."
+  },
+  {
+   "label": "Safety",
+   "text": "US advisory is Level 2 (increased caution). Stay in busy downtown and tourist areas in daylight, keep bags close, and avoid the \"Over the Hill\" area. Only use registered water-sports operators; avoid jet-ski rentals."
+  },
+  {
+   "label": "Water",
+   "text": "Tap water is treated, but many visitors stick to bottled. Easiest: fill bottles on the ship."
+  },
+  {
+   "label": "Tipping",
+   "text": "Around 15% is usual. Check restaurant bills first: a gratuity is often already added. Tip taxi drivers and tour guides a few dollars."
+  },
+  {
+   "label": "Sunday",
+   "text": "Some shops and the Straw Market keep shorter Sunday hours. Pirates of Nassau is listed as 9am–2pm on Sundays (some sites say noon)."
+  }
+ ],
+ "popularFor": [
+  "Beach days on Blue Lagoon Island",
+  "Atlantis and the Aquaventure water park",
+  "Straw Market shopping steps from the ship",
+  "Pirate history",
+  "Marching flamingos at Ardastra Gardens",
+  "Conch fritters and fried fish at Arawak Cay",
+  "Clear turquoise water and snorkeling"
+ ],
+ "funFacts": [
+  "The flamingo is the national bird of The Bahamas, and at Ardastra Gardens they march in a parade when the keeper calls!",
+  "About 300 years ago Nassau was a hideout for real pirates, including Blackbeard.",
+  "The Bahamas is made of about 700 islands and cays, but people live on only around 30 of them.",
+  "The name Bahamas likely comes from the Spanish \"baja mar\", meaning \"shallow sea\" — that's why the water looks so bright blue.",
+  "Junkanoo is a giant street parade with drums, cowbells and huge costumes made of colored paper. It happens on Dec 26 and Jan 1, just after your visit!",
+  "The Queen's Staircase has about 65 steps that were cut by hand out of solid rock in the late 1700s.",
+  "In The Bahamas cars drive on the left side of the road, like in England.",
+  "Conch (say \"konk\") is a big sea snail with a pink shell, and conch fritters are a favorite Bahamian snack.",
+  "A Bahamian dollar is worth exactly the same as a US dollar."
+ ],
+ "nearDock": [
+  {
+   "name": "Junkanoo Museum",
+   "distance": "Inside the cruise port",
+   "what": "Exhibit on the Junkanoo festival, with bright costumes, built into the new terminal (opened 2023).",
+   "kids": "Quick colorful stop, right on the way out. Good for a rainy moment."
+  },
+  {
+   "name": "Port Marketplace & Arrivals Plaza",
+   "distance": "Inside the cruise port",
+   "what": "50+ local stalls, cafes, free Wi-Fi, first aid, pharmacy and the taxi stand.",
+   "kids": "Easy first or last stop; a toy/kids' clothes stall is listed among the vendors."
+  },
+  {
+   "name": "Straw Market",
+   "distance": "2–5 min walk",
+   "what": "Big covered market of straw bags, hats, carvings and souvenirs.",
+   "kids": "Crowded, narrow aisles — a carrier is easier than a stroller. Vendors can be pushy; a smile and \"no thank you\" works."
+  },
+  {
+   "name": "Rawson & Parliament Squares",
+   "distance": "2–5 min walk",
+   "what": "Pink colonial government buildings and a Queen Victoria statue on Bay Street.",
+   "kids": "Fun photo stop for the pink buildings; few minutes is enough."
+  },
+  {
+   "name": "Pirates of Nassau",
+   "distance": "About 5–10 min walk",
+   "what": "Indoor pirate museum with a replica pirate ship.",
+   "kids": "Air-conditioned. Best for about 6+, but younger kids enjoy the ship. Sunday hours are short (open 9am, closes 2pm or earlier)."
+  }
+ ],
+ "sights": [
+  {
+   "name": "Pirates of Nassau",
+   "distance": "About 5–10 min walk",
+   "what": "Walk-through pirate museum with a full-size replica ship and pirate stories.",
+   "kids": "Aimed at ages 6+; can be a bit dark for toddlers. Allow 60–90 min.",
+   "cost": "paid: roughly $13 adult, about half for ages 4–17",
+   "walkable": true
+  },
+  {
+   "name": "Junkanoo Beach (Western Esplanade)",
+   "distance": "10–15 min walk west",
+   "what": "Closest town beach to the ship. Chair/umbrella rentals and beach bars.",
+   "kids": "See family beaches below. Can be busy and loud.",
+   "cost": "free; chairs extra",
+   "walkable": true
+  },
+  {
+   "name": "Arawak Cay Fish Fry",
+   "distance": "About 20 min walk or short taxi, just past Junkanoo Beach",
+   "what": "Row of colorful shacks serving fried fish, conch fritters and peas 'n' rice.",
+   "kids": "Good lunch stop; plain fried fish and fries for picky eaters.",
+   "cost": "pay per meal",
+   "walkable": true
+  },
+  {
+   "name": "Ardastra Gardens, Zoo & Conservation Centre",
+   "distance": "About 8 min by taxi (35 min walk)",
+   "what": "Small zoo with the famous marching flamingo show (usually 10:30am, 2:15pm, 4pm) and parrot feeding.",
+   "kids": "A top pick for little ones. Under 3s free. Allow about 2 hours. Some reviews raise animal-welfare concerns.",
+   "cost": "paid: roughly $16 adult / $8 child",
+   "walkable": false
+  },
+  {
+   "name": "Queen's Staircase & Fort Fincastle",
+   "distance": "10–15 min walk uphill",
+   "what": "Historic stairs cut from rock leading to an old fort and water tower.",
+   "kids": "LIKELY CLOSED: shut for Water Tower renovation since March 2025, with no confirmed reopening as of late 2026. Check on the day.",
+   "cost": "stairs free; fort small fee",
+   "walkable": true
+  },
+  {
+   "name": "Fort Charlotte",
+   "distance": "Short taxi (about 1.5 mi west)",
+   "what": "Largest old fort in Nassau, with dungeons and cannons. MSC tours use it while Fort Fincastle is closed.",
+   "kids": "Kids like the cannons and tunnels; uneven ground, no stroller.",
+   "cost": "outside free; small fee to enter",
+   "walkable": false
+  },
+  {
+   "name": "National Art Gallery of The Bahamas",
+   "distance": "About 10 min walk",
+   "what": "Bahamian art in a historic mansion.",
+   "kids": "Better for older kids. Free on Sundays.",
+   "cost": "free on Sundays",
+   "walkable": true
+  },
+  {
+   "name": "Atlantis, Paradise Island",
+   "distance": "Ferry from the port or 15–20 min taxi over the bridge",
+   "what": "Huge resort with aquariums, marine habitats and the Aquaventure water park.",
+   "kids": "Water park needs a day pass or the MSC excursion. Kids under 48 in. use the Poseidon's Play Zone, not the big slides.",
+   "cost": "paid: water park passes are expensive",
+   "walkable": false
+  }
+ ],
+ "familyBeaches": [
+  {
+   "name": "Junkanoo Beach (Western Esplanade)",
+   "distance": "10–15 min walk from the ship",
+   "what": "Water is often calm thanks to concrete breakwaters. Chair/umbrella rentals, beach bars; visitors report restrooms and showers. Little natural shade. No lifeguards confirmed.",
+   "kids": "Easiest beach with no taxi. Lively 'party' vibe at the bars; set up away from them. Rent an umbrella for shade."
+  },
+  {
+   "name": "Saunders Beach",
+   "distance": "About 10 min taxi west",
+   "what": "Shallow, calm water popular with local families. Facilities not confirmed; bring water and snacks.",
+   "kids": "Tourism board calls it suited to toddlers. Quieter than Junkanoo Beach."
+  },
+  {
+   "name": "Cable Beach",
+   "distance": "About 15–20 min taxi west",
+   "what": "Long white-sand beach in front of big resorts; chair rentals from vendors.",
+   "kids": "Nice sand; waves can vary — stay in the shallows. Fins Up water park (Margaritaville, by Junkanoo Beach) and Baha Bay (Cable Beach) sell limited day passes."
+  },
+  {
+   "name": "Blue Lagoon Island",
+   "distance": "About 45-min ferry (MSC excursion)",
+   "what": "Private island with calm lagoon swimming, loungers, lunch included, aqua park and paddle boats extra.",
+   "kids": "Most hassle-free beach day for young kids. Aqua park needs 48 in. height."
+  }
+ ],
+ "withLittleOnes": [
+  "Allow 10+ min just to walk the pier from the ship to the exit, and more for MSC tour buses.",
+  "Strollers: fine on Bay Street sidewalks, but hard in the Straw Market crowds, on Fort steps and on sand. A carrier is easier.",
+  "December sun is still strong (UV high around midday). Hats, swim shirts, reef-safe sunscreen and lots of water.",
+  "Shade is limited on Junkanoo Beach — rent an umbrella or go early.",
+  "Restrooms: use the ship or the cruise terminal before heading out; beach facilities are basic.",
+  "Hawkers and hair-braiders approach near the port and Straw Market. A firm, friendly \"no thanks\" is fine.",
+  "Taxis: use the official stand at Arrivals Plaza, agree the fare (it's per 2 people plus extra per person) before you get in. Car seats are not provided — bring a travel booster/vest if you need one, or stick to walking.",
+  "Pick taxis or tours with room for 5 — a family of 5 may need a van.",
+  "It's a Sunday: some shops open late and close early; Pirates of Nassau closes about 2pm or sooner.",
+  "Plan to be back at the ship 60 min before all-aboard. Check the all-aboard time in the MSC app or daily program — don't rely on 6pm.",
+  "Skip jet-ski and parasail touts on the beach; the US and UK both warn about unregulated operators.",
+  "Bring small US bills, a ziplock for phones, and water shoes for rocky spots."
+ ],
+ "mscExcursions": [
+  {
+   "name": "Blue Lagoon Island Beach",
+   "duration": "About 4 hours",
+   "what": "Ferry to a private island for swimming and beach time, with a buffet lunch.",
+   "kidFit": "great",
+   "kidNote": "No minimum age listed. Under 18s need a paying adult on the island. Ferry is about 45 min each way."
+  },
+  {
+   "name": "Blue Lagoon Island Beach & Sea Lion Encounter",
+   "duration": "About 4 hours",
+   "what": "Beach day plus a hands-on sea lion encounter in the water.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 8 and height 4 ft (1.22 m). Only your oldest might qualify."
+  },
+  {
+   "name": "Dolphins Encounter at Blue Lagoon",
+   "duration": "About 4 hours",
+   "what": "About 15 min in the water with a dolphin, then island time, lunch and aqua park.",
+   "kidFit": "ok",
+   "kidNote": "Listing gives no age limit for the dolphin part; aqua park needs 48 in. Check in the MSC app before booking for under-5s."
+  },
+  {
+   "name": "Atlantis Aquaventure",
+   "duration": "At least 4 hours",
+   "what": "Transport to Atlantis with access to the water park, pools, aquariums and beach. Lunch not included.",
+   "kidFit": "great",
+   "kidNote": "Big slides need 48 in.; Poseidon's Play Zone is for kids under 48 in. Child price 12 and under. Lots of walking; cover-ups and shoes needed inside the resort."
+  },
+  {
+   "name": "Atlantis Playtime with Dolphins & Aquaventure",
+   "duration": "At least 4 hours",
+   "what": "Shallow-water dolphin interaction plus the Aquaventure water park.",
+   "kidFit": "ok",
+   "kidNote": "Minimum age 3; a paying adult must join kids under 10. Main slides need 48 in."
+  },
+  {
+   "name": "Atlantis Dolphin Swim in Wonder & Aquaventure",
+   "duration": "At least 4 hours",
+   "what": "Deeper-water dolphin swim plus the water park.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 6; paying adult with kids under 10. Too old for the little ones."
+  },
+  {
+   "name": "Nassau Beach Break and Sightseeing",
+   "duration": "About 4.5 hours",
+   "what": "Short scenic drive and about 3 hours at Sandyport Beach, with lunch.",
+   "kidFit": "great",
+   "kidNote": "No age limits listed. About 15 min walk from ship to bus each way."
+  },
+  {
+   "name": "Discover Nassau Harbor Cruise",
+   "duration": "About 75 min",
+   "what": "Narrated catamaran ride around the harbor with drinks and music.",
+   "kidFit": "great",
+   "kidNote": "Short and easy; no age limit listed. Good for nap-time-sensitive toddlers."
+  },
+  {
+   "name": "Discover Nassau",
+   "duration": "About 2.5 hours",
+   "what": "Bus tour: Rawson Square, Atlantis stop, forts, rum distillery, Junkanoo Beach photo stop.",
+   "kidFit": "ok",
+   "kidNote": "Lots of on/off the bus; distillery stop is for adults. About 1 mile walk to the bus. Not wheelchair accessible."
+  },
+  {
+   "name": "Land and Sea",
+   "duration": "About 3 hours",
+   "what": "Catamaran ride, short bus sightseeing and free time at Atlantis.",
+   "kidFit": "ok",
+   "kidNote": "No age limit listed; mix of boat and bus suits kids who like boats. Open bar is for adults."
+  },
+  {
+   "name": "Seahorse Sailing Adventure",
+   "duration": "About 3.5 hours",
+   "what": "Sail to a reef and snorkel for about an hour.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 5 and guests should be able to swim. Not for toddlers."
+  },
+  {
+   "name": "Nassau by Jeep with Lunch",
+   "duration": "About 3.5 hours",
+   "what": "Self-drive jeep convoy around the island, with lunch.",
+   "kidFit": "no",
+   "kidNote": "All guests must be 5+; drivers 25+. No car seats in jeeps."
+  },
+  {
+   "name": "Invisible Boat Experience & Snorkel in the Bahamas",
+   "duration": "About 3 hours",
+   "what": "Clear-bottom boat ride plus snorkeling.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 6; snorkeling 10+; must be able to swim."
+  },
+  {
+   "name": "EVE Boat Club: Snorkel, Waterslide, & Beach Bash",
+   "duration": "Not stated",
+   "what": "Boat party with snorkeling, a waterslide and beach time.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 8."
+  },
+  {
+   "name": "Explore Nassau City Walking Tour",
+   "duration": "About 90 min",
+   "what": "Guided walk through historic downtown.",
+   "kidFit": "ok",
+   "kidNote": "No age limit listed. Easy to do yourselves at your own pace."
+  },
+  {
+   "name": "Explore Nassau – Sightseeing Bus Tour",
+   "duration": "About 2.5 hours",
+   "what": "Island sightseeing by bus.",
+   "kidFit": "ok",
+   "kidNote": "No age limit listed; mostly sitting."
+  },
+  {
+   "name": "Eco-Nature Walking Tour",
+   "duration": "About 4 hours",
+   "what": "Guided nature walk.",
+   "kidFit": "no",
+   "kidNote": "No age limit listed, but 4 hours of walking is long for young kids."
+  },
+  {
+   "name": "Taste of Nassau",
+   "duration": "About 3.5 hours",
+   "what": "Food-tasting tour.",
+   "kidFit": "ok",
+   "kidNote": "No age limit listed. Not suitable for severe shellfish allergies."
+  },
+  {
+   "name": "Discover Nassau – Culture & Graycliff Chocolatier",
+   "duration": "About 2.5 hours",
+   "what": "Culture tour with a stop at Graycliff's chocolate factory.",
+   "kidFit": "ok",
+   "kidNote": "No age limit listed; chocolate stop is a kid hit."
+  },
+  {
+   "name": "Adults Only Beach Escape on Blue Lagoon Island",
+   "duration": "About 4 hours",
+   "what": "Adults-only beach day.",
+   "kidFit": "no",
+   "kidNote": "18+ only."
+  },
+  {
+   "name": "All-Inclusive Breezes Beach Day Experience",
+   "duration": "About 4 hours",
+   "what": "All-inclusive resort beach day at Cable Beach.",
+   "kidFit": "no",
+   "kidNote": "18+ only."
+  }
+ ],
+ "mscExcursionsNote": "MSC's own Nassau pages block automated reading, so this list comes from mscfriends.org (an unofficial site that copies MSC excursion descriptions, checked Dec 2026). Several names (Blue Lagoon Island Beach Day, Discover Nassau, Land and Sea, Seahorse Sailing Adventure, Nassau by Jeep with Lunch, Atlantis Aquaventure, Eco-Nature/Protectours walk) also show in MSC's own search listings. It is not the confirmed list for this sailing: MSC changes it often. Check names, times, prices and age rules in the MSC app before booking. Some listings still say Fort Fincastle is replaced by Fort Charlotte due to construction.",
+ "weatherTypical": {
+  "month": "December",
+  "highF": 80,
+  "lowF": 65,
+  "highC": 26,
+  "lowC": 18,
+  "rainyDays": "About 8 days with some rain in December; usually short showers. Total about 2 in (50 mm).",
+  "seaTempF": 77,
+  "sunrise": "6:49 am",
+  "sunset": "5:24 pm",
+  "notes": "Warm and fairly dry; sources give average highs of 78–80°F. Sunny about 65% of daylight hours. Mornings and evenings can feel breezy or cool after a winter cold front. UV is still high at midday. Sea around 76–78°F: refreshing for small kids."
+ },
+ "sources": [
+  "https://nassaucruiseport.com/",
+  "https://nassaucruiseport.com/transportation/",
+  "https://seaboundjourneys.com/nassau-cruise-port.html",
+  "https://cruiseindustrynews.com/cruise-news/2023/06/reimagined-nassau-cruise-port-opens-its-doors/",
+  "https://www.princess.com/en-us/blog/what-to-do-at-nassau-bahamas-cruise-port",
+  "https://www.celebritycruises.com/blog/what-to-do-nassau-bahamas-cruise-port",
+  "https://www.msccruisesusa.com/ports/nassau",
+  "https://www.mscfriends.org/category/cruise-excursions/caribbean/nassau-bahamas/",
+  "https://www.mscfriends.org/atlantis-aquaventure/",
+  "https://www.mscfriends.org/blue-lagoon-island-beach/",
+  "https://www.mscfriends.org/dolphins-encounter-at-blue-lagoon/",
+  "https://www.mscfriends.org/discover-nassau/",
+  "https://www.mscfriends.org/land-and-sea/",
+  "https://www.mscfriends.org/seahorse-sailing-adventure/",
+  "https://www.mscfriends.org/nassau-beach-break-and-sightseeing/",
+  "https://www.mscfriends.org/discover-nassau-harbor-cruise/",
+  "https://www.icruise.com/itineraries/7-night-caribbean-cruise_msc-grandiosa_12-19-2026.html",
+  "https://www.nassauparadiseisland.com/blog/family-friendly-things-to-do-in-nassau-paradise-island-a-2026-guide",
+  "https://bahamas.com/natural-wonders/junkanoo-beach",
+  "https://www.frommers.com/destinations/new-providence/active-pursuits/beaches/",
+  "https://www.bahamas.com/vendor/pirates-nassau",
+  "https://www.bahamas.com/vendor/ardastra-gardens-zoo-and-conservation-centre",
+  "https://www.tribune242.com/news/2025/dec/19/fort-fincastle-water-tower-renovations-to-wrap-up-in-january/",
+  "https://travel.state.gov/en/international-travel/travel-advisories/the-bahamas.html",
+  "https://www.gov.uk/foreign-travel-advice/the-bahamas/safety-and-security",
+  "https://currentresults.com/Weather/The-Bahamas/Places/nassau-weather-in-december.php",
+  "https://seatemperature.net/monthly/nassau-new-providence-bahamas-sea-temperature-in-december-4625",
+  "https://www.timeanddate.com/sun/bahamas/nassau?month=12&year=2026"
+ ],
+ "researched": "2026-12-13"
+}

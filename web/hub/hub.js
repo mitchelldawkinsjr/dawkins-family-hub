@@ -263,6 +263,7 @@ function boot() {
         add(li, "span", what);
       }
       if (!day.events?.length) add(card, "p", "See the ship's daily program for what's on.", "note small");
+      if (day.port) add(card, "a", "🗺️ Port guide ›", "day-port").href = `ports/${encodeURIComponent(day.port)}.html`;
     });
   }
 
