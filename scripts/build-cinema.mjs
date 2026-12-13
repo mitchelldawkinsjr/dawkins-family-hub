@@ -123,6 +123,43 @@ export function renderLibrary(data) {
 
 const ASSETS = ["cinema.css", "cinema-core.js", "cinema.js"];
 
+/** Lite page for old iPads (iOS 9-12): same library.js and media, ES5 script, no modules or <dialog>. */
+export function renderLitePage({ v = {}, generatedAt = "" } = {}) {
+  const tag = (name) => `${name}?v=${escapeHtml(v[name] ?? "1")}`;
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Family Cinema Lite</title>
+<link rel="stylesheet" href="${tag("lite.css")}">
+</head><body id="lite">
+<div class="top"><h1>🎬 Family Cinema <small>Lite</small></h1>
+  <a href="/hub/index.html">← Hub</a><a href="index.html">Full cinema page</a></div>
+<div id="player" hidden>
+  <p id="now"></p>
+  <video id="video" controls playsinline webkit-playsinline preload="none"></video>
+  <div class="controls"><button id="next" type="button" class="big" hidden>▶ Next: <span id="next-name"></span></button><button id="stop" type="button" class="big ghost">✕ Stop</button></div>
+</div>
+<div id="home">
+  <input id="q" type="search" placeholder="Search titles" autocomplete="off" aria-label="Search titles">
+  <div id="filters"></div>
+  <div id="continue" hidden><h2>Continue watching</h2><ul id="continue-list" class="list"></ul></div>
+  <h2>Library <small id="count"></small></h2>
+  <div id="grid"></div>
+  <p id="empty" hidden>Nothing matches.</p>
+  <button id="more" type="button" class="big" hidden>Show more</button>
+</div>
+<div id="title" hidden>
+  <button id="back" type="button" class="big ghost">← Back</button>
+  <div id="title-head"></div>
+  <div id="episodes"></div>
+</div>
+<footer>Plays MP4 here and remembers where you stopped (shared with the full cinema page on this device). Other files open in VLC. Updated <span id="generated">${escapeHtml(generatedAt)}</span>.</footer>
+<script src="${tag("library.js")}"></script>
+<script src="${tag("lite.js")}"></script>
+</body></html>
+`;
+}
+
 /** The page shell. Everything is drawn by cinema.js from library.js; v = cache tags per file. */
 export function renderPage({ v = {}, generatedAt = "" } = {}) {
   const tag = (name) => `${name}?v=${escapeHtml(v[name] ?? "1")}`;
@@ -243,8 +280,11 @@ async function main() {
   const app = await readFile(new URL("../web/cinema/cinema.js", import.meta.url), "utf8");
   await put("cinema.js", app.replace('"./cinema-core.js"', `"./cinema-core.js?v=${v["cinema-core.js"]}"`));
   await writeFile(join(values.out, "index.html"), renderPage({ v, generatedAt }));
+  await put("lite.css", await readFile(new URL("../web/cinema/lite.css", import.meta.url), "utf8"));
+  await put("lite.js", await readFile(new URL("../web/cinema/lite.js", import.meta.url), "utf8"));
+  await writeFile(join(values.out, "lite.html"), renderLitePage({ v, generatedAt }));
   const n = sections.reduce((t, s) => t + s.items.length, 0);
-  console.log(`Wrote ${values.out}: index.html, library.js, ${ASSETS.join(", ")}; ${n} titles in ${sections.map((s) => s.name).join(", ")}`);
+  console.log(`Wrote ${values.out}: index.html, lite.html, library.js, lite.js, lite.css, ${ASSETS.join(", ")}; ${n} titles in ${sections.map((s) => s.name).join(", ")}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();

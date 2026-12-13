@@ -15,9 +15,9 @@ import { parseArgs } from "node:util";
 import { isLanAddress, normalizeRemoteAddress } from "../server/net.js";
 
 const TYPES = { ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska",
-  ".jpg": "image/jpeg", ".png": "image/png", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+  ".jpg": "image/jpeg", ".png": "image/png", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8" };
 // The page's own files next to index.html (written by build-cinema.mjs); nothing else in pageDir is served.
-const PAGE_FILES = new Set(["/library.js", "/cinema.js", "/cinema-core.js", "/cinema.css"]);
+const PAGE_FILES = new Set(["/library.js", "/cinema.js", "/cinema-core.js", "/cinema.css", "/lite.html", "/lite.js", "/lite.css"]);
 
 /** Map a /media/... URL path to a file under root, or null if it escapes root. */
 export function mediaPath(root, urlPath, prefix = "/media/") {
