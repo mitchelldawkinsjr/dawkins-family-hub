@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff6e5">
+  <title>Family Hub</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./hub.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Family Hub</h1>
+      <p class="sub">MSC Grandiosa · on the travel router</p>
+    </div>
+    <a class="chip" href="#home" aria-label="Home">🏠</a>
+  </header>
+
+  <main>
+    <section id="home" class="view" aria-label="Home">
+      <a id="today-card" class="today" href="#plan">
+        <span id="today-title" class="today-title">Today</span>
+        <span id="today-line" class="today-line"></span>
+        <span id="today-next" class="today-next"></span>
+      </a>
+      <div class="tiles">
+        <a class="tile teal" href="#ship"><span class="icon" aria-hidden="true">🧭</span><span><strong>Ship map</strong><small>What's on every deck</small></span></a>
+        <a class="tile coral" href="#steps"><span class="icon" aria-hidden="true">👣</span><span><strong>My footsteps</strong><small id="steps-hint">Where I went today</small></span></a>
+        <a class="tile" href="#lost"><span class="icon coral-soft" aria-hidden="true">🆘</span><span><strong>Lost? Do this</strong><small>Where to go, who to ask</small></span></a>
+        <a class="tile" href="#wifi"><span class="icon sky" aria-hidden="true">🔳</span><span><strong>Wi-Fi QR</strong><small>Scan to join · print for the door</small></span></a>
+        <a class="tile" href="/cinema/index.html"><span class="icon mango" aria-hidden="true">🎬</span><span><strong>Movie night</strong><small>Family Cinema on the router</small></span></a>
+        <a class="tile" href="/"><span class="icon sky" aria-hidden="true">📶</span><span><strong>Router &amp; Wi-Fi</strong><small>Parents: router settings</small></span></a>
+      </div>
+    </section>
+
+    <section id="plan" class="view" aria-label="Trip plan" hidden>
+      <p id="sample-note" class="banner" hidden>Sample plan. Parents: put the real days and times in <code>trip.js</code>.</p>
+      <div id="plan-days" class="days"></div>
+      <p class="note small">Times are ship time. If your phone's clock differs from the ship's, trust the ship.</p>
+    </section>
+
+    <section id="lost" class="view" aria-label="Lost? Do this" hidden>
+      <div class="card lost printable">
+        <h2>🆘 Lost? Do this</h2>
+        <ol class="big-steps">
+          <li><strong>Stop and stay calm.</strong> You're on a ship, so nobody is far away.</li>
+          <li><strong>Go to:</strong> <span id="lost-meet"></span></li>
+          <li><strong>Ask:</strong> <span id="lost-ask"></span></li>
+          <li><strong>Say:</strong> "I'm with the Dawkins family, <span id="lost-cabin"></span>."</li>
+        </ol>
+        <h3>Grown-ups</h3>
+        <ul id="lost-people" class="people"></ul>
+        <p class="note small" id="lost-ship"></p>
+      </div>
+      <button class="btn ghost no-print" type="button" data-print>🖨 Print this card</button>
+    </section>
+
+    <section id="wifi" class="view" aria-label="Wi-Fi QR" hidden>
+      <div class="card qr-card printable">
+        <h2>📶 Join our Wi-Fi</h2>
+        <p class="note">Open the camera and point it at the code.</p>
+        <div id="qr" class="qr" role="img" aria-label="Wi-Fi QR code"></div>
+        <dl class="facts">
+          <div><dt>Network</dt><dd id="wifi-ssid"></dd></div>
+          <div><dt>Password</dt><dd id="wifi-pass"></dd></div>
+        </dl>
+        <p class="note small">Movies, this hub and the ship map work on this Wi-Fi, even without internet.</p>
+      </div>
+      <button class="btn ghost no-print" type="button" data-print>🖨 Print for the cabin door</button>
+    </section>
+
+    <section id="ship" class="view" aria-label="Ship map" hidden>
+      <div class="card">
+        <svg class="ship" viewBox="0 0 320 150" role="img" aria-label="Side view of the ship">
+          <circle class="sun" cx="40" cy="28" r="14"/>
+          <path class="slide" d="M214 36 q14 -20 30 0" fill="none" stroke-width="6" stroke-linecap="round"/>
+          <rect class="funnel" x="160" y="22" width="22" height="16" rx="3"/>
+          <rect class="deck-top" x="96" y="38" width="150" height="16" rx="6"/>
+          <rect class="deck-mid" x="66" y="54" width="210" height="18" rx="6"/>
+          <path class="hull" d="M30 72 h270 l-22 40 h-224 z"/>
+          <path class="band" d="M44 92 h244 l-10 20 h-224 z"/>
+          <circle class="porthole" cx="92" cy="84" r="4"/><circle class="porthole" cx="126" cy="84" r="4"/>
+          <circle class="home-dot" cx="160" cy="84" r="6"/><circle class="porthole" cx="194" cy="84" r="4"/>
+          <circle class="porthole" cx="228" cy="84" r="4"/>
+          <polyline id="trail" class="trail-line" points=""/>
+          <circle id="me" class="me" r="7" cx="-20" cy="-20"/>
+          <path class="sea" d="M0 118 q20 -10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 v32 h-320 z"/>
+        </svg>
+        <label class="finder"><span class="sr-only">Find on the ship</span>
+          <input id="find" type="search" autocomplete="off" placeholder="🔎 Find anything: gelato, slides, theatre…">
+        </label>
+        <div id="results" class="results" role="status"></div>
+        <p class="hint">Tap a deck to see what's there.</p>
+        <div id="decks" class="decks"></div>
+      </div>
+    </section>
+
+    <section id="steps" class="view" aria-label="My footsteps" hidden>
+      <div class="card parchment">
+        <h2>👣 My footsteps today</h2>
+        <p id="steps-sub" class="note"></p>
+        <ol id="steps-list" class="trail"></ol>
+        <button id="steps-clear" class="btn ghost" type="button">Clear today</button>
+        <p class="note small">Kept on this phone only. Nothing is sent anywhere.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Sections">
+    <a href="#home" data-tab="home"><span aria-hidden="true">🏠</span>Home</a>
+    <a href="#plan" data-tab="plan"><span aria-hidden="true">🗓️</span>Plan</a>
+    <a href="#ship" data-tab="ship"><span aria-hidden="true">🚢</span>Ship map</a>
+    <a href="#steps" data-tab="steps"><span aria-hidden="true">👣</span>Footsteps</a>
+  </nav>
+
+  <dialog id="deck-sheet" aria-labelledby="deck-title">
+    <h2 id="deck-title">Deck</h2>
+    <p id="deck-blurb" class="note"></p>
+    <ul id="deck-venues" class="venues"></ul>
+    <button id="deck-here" class="btn primary" type="button">📍 I'm here now</button>
+    <p class="note small">From published MSC Grandiosa deck plans. Check the ship's daily planner for times.</p>
+    <form method="dialog"><button class="btn ghost">Close</button></form>
+  </dialog>
+
+  <script type="module" src="./hub.js"></script>
+</body>
+</html>
