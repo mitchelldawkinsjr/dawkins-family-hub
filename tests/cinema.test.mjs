@@ -254,6 +254,8 @@ test("the playlist definitions in the repo parse and stay inside the library", a
       assert.ok(!item.includes("/") || /^jellyfin-media\/(movies|tv)\//.test(item), `only movies and shows here: ${item}`);
       // Files checked by eye that hold a different (older-rated) film than their library title says.
       assert.ok(!/Deathly Hallows|Chronicles of Riddick|Next Karate Kid/.test(item), `mislabeled file: ${item}`);
+      // Kept out on owner request (The Goonies file has ads recorded in; it stays in the library).
+      assert.ok(!/The Goonies/.test(item), `kept out of playlists: ${item}`);
     }
   }
   assert.equal(new Set(defs.map((d) => d.name)).size, defs.length, "playlist names are unique");
