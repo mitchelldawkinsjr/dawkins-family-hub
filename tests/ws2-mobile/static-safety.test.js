@@ -74,7 +74,7 @@ test("index.html is mobile-first, script-free except the module entry", async ()
   assert.equal(scripts.length, 1, "expected exactly one script tag");
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "no inline event handlers");
   assert.doesNotMatch(html, /<style\b/i);
-  assert.doesNotMatch(html, /https?:\/\//i);
+  assert.doesNotMatch(html.replace('<a class="button" href="http://192.168.8.1/cinema/index.html">', ""), /https?:\/\//i); // allows only the LAN Cinema link
   assert.doesNotMatch(html, /<input\b[^>]*\svalue=/i, "no pre-filled inputs");
 });
 

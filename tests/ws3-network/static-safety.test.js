@@ -75,7 +75,7 @@ test("index.html carries the network and traffic cards without remote assets", a
   const scripts = html.match(/<script\b[^>]*>/g) ?? [];
   assert.equal(scripts.length, 1, "expected exactly one script tag");
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "no inline event handlers");
-  assert.doesNotMatch(html, /https?:\/\//i);
+  assert.doesNotMatch(html.replace('<a class="button" href="http://192.168.8.1/cinema/index.html">', ""), /https?:\/\//i); // allows only the LAN Cinema link
 });
 
 test("styles keep the new cards responsive and printable without remote assets", async () => {

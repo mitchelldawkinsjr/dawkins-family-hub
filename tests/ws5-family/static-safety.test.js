@@ -95,7 +95,10 @@ test("the dashboard links the family portal and recommends a printed QR", async 
 
   const scripts = html.match(/<script\b[^>]*>/g) ?? [];
   assert.equal(scripts.length, 1, "expected exactly one script tag");
-  assert.doesNotMatch(html, /https?:\/\//i);
+  // The one allowed absolute URL is a plain navigation link to the router's LAN Cinema page, not a loaded asset.
+  const CINEMA_LINK = '<a class="button" href="http://192.168.8.1/cinema/index.html">';
+  assert.equal(html.split(CINEMA_LINK).length, 2, "exactly one Cinema link");
+  assert.doesNotMatch(html.replace(CINEMA_LINK, ""), /https?:\/\//i);
 });
 
 test("the preview exposes the media provider only through the guarded read handler", async () => {
