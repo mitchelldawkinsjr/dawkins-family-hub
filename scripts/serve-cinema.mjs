@@ -15,7 +15,9 @@ import { parseArgs } from "node:util";
 import { isLanAddress, normalizeRemoteAddress } from "../server/net.js";
 
 const TYPES = { ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska",
-  ".jpg": "image/jpeg", ".png": "image/png" };
+  ".jpg": "image/jpeg", ".png": "image/png", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+// The page's own files next to index.html (written by build-cinema.mjs); nothing else in pageDir is served.
+const PAGE_FILES = new Set(["/library.js", "/cinema.js", "/cinema-core.js", "/cinema.css"]);
 
 /** Map a /media/... URL path to a file under root, or null if it escapes root. */
 export function mediaPath(root, urlPath, prefix = "/media/") {
@@ -54,7 +56,8 @@ export function createCinemaServer({ pageDir, root }) {
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
         return void res.end(req.method === "HEAD" ? undefined : html);
       }
-      const abs = path.startsWith("/media/") ? mediaPath(root, path)
+      const abs = PAGE_FILES.has(path) ? resolve(pageDir, path.slice(1))
+        : path.startsWith("/media/") ? mediaPath(root, path)
         : path.startsWith("/posters/") && mediaPath(resolve(pageDir, "posters"), path, "/posters/");
       if (!abs) return void res.writeHead(404).end();
       const info = await stat(abs);
