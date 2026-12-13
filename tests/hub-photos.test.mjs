@@ -154,3 +154,86 @@ test("the photos page only talks to the router's own script", () => {
   assert.match(html, /id="photos"/);
   assert.match(html, /src="\.\/photos\.js"/);
 });
+
+import { wallPosts, postedAt, encodeCaption, decodeCaption } from "../web/hub/photos.js";
+import { TRIP as WALL_TRIP } from "../web/hub/trip.js";
+
+test("family wall: posts go to their own folder with an optional caption, apart from planner snaps", () => {
+  const r = rig();
+  const caption = encodeCaption("Sunset from deck 16 🌅 'best' (yes!)");
+  const a = cgi({ ...r.env, HTTP_X_CAPTION: caption }, "POST", "wall", JPEG);
+  assert.equal(a.status, 201);
+  assert.match(a.json.name, /^wall-\d{8}-\d{6}-\d+\.jpg$/);
+  const b = cgi(r.env, "POST", "wall", PNG);
+  assert.equal(b.status, 201);
+  const planner = cgi(r.env, "POST", "day=3", JPEG);
+  assert.equal(planner.status, 201);
+
+  const wallDir = join(r.drive, "family-wall");
+  assert.deepEqual(readdirSync(wallDir).sort(), [a.json.name, `${a.json.name}.txt`, b.json.name].sort());
+  assert.equal(readFileSync(join(wallDir, `${a.json.name}.txt`), "utf8"), caption);
+  assert.deepEqual(readdirSync(r.folder), [planner.json.name]);
+
+  const wall = cgi(r.env, "GET", "wall-list");
+  assert.equal(wall.json.drive, true);
+  assert.deepEqual(wall.json.posts.map((p) => p.name).sort(), [a.json.name, b.json.name].sort());
+  assert.equal(decodeCaption(wall.json.posts.find((p) => p.name === a.json.name).caption), "Sunset from deck 16 🌅 'best' (yes!)");
+  assert.equal(wall.json.posts.find((p) => p.name === b.json.name).caption, "");
+  assert.deepEqual(cgi(r.env, "GET", "list").json.photos, [planner.json.name]);
+
+  const img = cgi(r.env, "GET", `photo=${a.json.name}`);
+  assert.equal(img.status, 200);
+  assert.deepEqual(img.body, JPEG);
+});
+
+test("family wall: unsafe or oversized captions are refused and nothing is written", () => {
+  const r = rig();
+  for (const bad of ['"><script>', "a b", "a\\b", "x".repeat(601), "a;rm", "%22,%22x"]) {
+    const res = cgi({ ...r.env, HTTP_X_CAPTION: bad }, "POST", "wall", JPEG);
+    assert.equal(res.status, 400, bad);
+    assert.equal(res.json.error, "bad-caption");
+  }
+  const wallDir = join(r.drive, "family-wall");
+  const left = (() => { try { return readdirSync(wallDir); } catch { return []; } })();
+  assert.ok(left.every((n) => !n.startsWith(".upload")));
+  assert.equal(left.filter((n) => n.endsWith(".jpg")).length, 0);
+  // Quotes arrive percent-encoded, so they are stored as text and never break the list's JSON.
+  assert.equal(cgi({ ...r.env, HTTP_X_CAPTION: encodeCaption('say "hi", ok') }, "POST", "wall", JPEG).status, 201);
+  assert.equal(decodeCaption(cgi(r.env, "GET", "wall-list").json.posts[0].caption), 'say "hi", ok');
+  assert.equal(cgi(r.env, "GET", "photo=wall-1.jpg").status, 400);
+  assert.equal(cgi(r.env, "GET", "photo=wall-20261222-091500-1.jpg.txt").status, 400);
+});
+
+test("family wall: an empty drive lists no posts; no drive says so", () => {
+  assert.deepEqual(cgi(rig().env, "GET", "wall-list").json, { ok: true, drive: true, posts: [] });
+  assert.deepEqual(cgi(rig({ mounted: false }).env, "GET", "wall-list").json, { ok: true, drive: false, posts: [] });
+  assert.equal(cgi(rig({ mounted: false }).env, "POST", "wall", JPEG).json.error, "no-drive");
+});
+
+test("family wall page helpers: newest first, captions decoded, sizes capped", () => {
+  const day = WALL_TRIP.days[3];
+  const d = day.date.replaceAll("-", "");
+  const posts = wallPosts([
+    { name: `wall-${d}-091500-12.jpg`, caption: encodeCaption("Morning!") },
+    { name: "wall-20991230-180501-7.png", caption: "" },
+    { name: `wall-${d}-091500-130.jpg`, caption: "%E0%A4" },
+    { name: "day4-20261222-091500-1.jpg", caption: "" },
+    { name: "../etc/passwd", caption: "" },
+  ], WALL_TRIP);
+  assert.deepEqual(posts.map((p) => p.name), ["wall-20991230-180501-7.png", `wall-${d}-091500-130.jpg`, `wall-${d}-091500-12.jpg`]);
+  assert.equal(posts[2].caption, "Morning!");
+  assert.equal(posts[1].caption, ""); // broken encoding shows nothing rather than failing
+  assert.equal(posts[2].label, `Day 4 · ${day.title}`);
+  assert.equal(posts[0].label, "");
+  assert.equal(postedAt("wall-20261222-091500-12.jpg"), "Dec 22 · 9:15 am");
+  assert.equal(postedAt("wall-20261230-180501-7.png"), "Dec 30 · 6:05 pm");
+  assert.equal(postedAt("wall-20261220-000100-5.jpg"), "Dec 20 · 12:01 am");
+
+  assert.equal(encodeCaption("  "), "");
+  assert.match(encodeCaption("it's (fun)!*"), /^[A-Za-z0-9%._~-]+$/);
+  assert.equal(decodeCaption(encodeCaption("it's (fun)!*")), "it's (fun)!*");
+  assert.equal([...decodeCaption(encodeCaption("x".repeat(500)))].length, 140);
+  const emoji = encodeCaption("🌴".repeat(140));
+  assert.ok(emoji.length <= 600);
+  assert.equal(decodeCaption(emoji), "🌴".repeat(50)); // cut on whole emoji, never mid-character
+});
