@@ -19,20 +19,36 @@
 //   * booking references and document numbers are masked in the DOM until an
 //     explicit reveal (document numbers additionally need a parent session).
 //     The reveal state is memory-only and is never persisted.
+// Safety center rules (WS4):
+//   * the trip's country resolves an offline emergency-number card and a
+//     country reference (calling code, currency, plugs, driving side, zones);
+//   * any country in the built-in reference can be looked up with no network;
+//   * family emergency contacts and emergency meeting points render for every
+//     device, including a child and an offline cold start, with tel: links;
+//   * an unknown country fails closed: no number is guessed;
+//   * only a parent device can create, edit or tombstone a contact.
 // Offline: cached schedule and wallet render, new writes queue in the outbox,
 // and the session token is intentionally absent (memory only), so the app
 // comes up read-only until the family passcode is re-entered.
 
 import {
+  COUNTRY_CODES,
+  COUNTRY_REFERENCE,
+  EMERGENCY_CONTACT_KINDS,
   ENROLL_CODE_RE,
   RecordError,
   SENSITIVE_FIELDS,
+  countryReference,
+  emergencyNumbers,
   formatDateLabel,
   formatZonedTime,
   isValidCalendarDate,
+  isValidEmergencyPhone,
   isValidTimeZone,
   newRecord,
+  normalizeCountryCode,
   omitUnknownSensitive,
+  toTelHref,
 } from "./lib/core.js";
 import { createLocalStore, OutboxFullError, StorageFullError } from "./lib/store.js";
 import { createSyncClient } from "./lib/sync-client.js";
@@ -118,6 +134,11 @@ export function boot() {
   // Ids whose sensitive value the user explicitly revealed. Memory only: a
   // relaunch, sign-out or sync never makes a reference visible by default.
   const revealed = new Set();
+
+  // Which country the safety center is showing. Memory only: null follows the
+  // trip, and a manual pick lets the traveller read any reference card without
+  // changing the trip. Never persisted.
+  let safetyCountryPick = null;
 
   function revealAllowed(record) {
     // A passport/visa number needs a parent session (and therefore the family
@@ -587,6 +608,279 @@ export function boot() {
     container.appendChild(list);
   }
 
+  // --- safety center & country reference (WS4) ----------------------------
+
+  const CONTACT_RENDER_CAP = 32;
+  const MEETING_RENDER_CAP = 8;
+  const CONTACT_KIND_ORDER = EMERGENCY_CONTACT_KINDS;
+
+  function contactKindLabel(kind) {
+    const text = String(kind || "other");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function sortedContacts() {
+    return store.listRecords("emergency-contact").slice().sort(
+      (a, b) =>
+        Number(b.fields.primary) - Number(a.fields.primary) ||
+        CONTACT_KIND_ORDER.indexOf(a.fields.kind) - CONTACT_KIND_ORDER.indexOf(b.fields.kind) ||
+        String(a.fields.name).localeCompare(String(b.fields.name))
+    );
+  }
+
+  // A tel: link is the only kind of link the safety center creates. The href
+  // is rebuilt from digits by toTelHref(), so a stored value can never become
+  // a javascript:/data: URL; an undialable value renders no link at all.
+  function makeCallLink(number, label, role) {
+    const href = toTelHref(number);
+    if (!href) return null;
+    const link = document.createElement("a");
+    link.setAttribute("href", href);
+    link.setAttribute("data-role", role);
+    link.textContent = label;
+    return link;
+  }
+
+  function populateCountryOptions() {
+    const options = (emptyLabel) => {
+      const list = [];
+      const none = document.createElement("option");
+      none.setAttribute("value", "");
+      none.textContent = emptyLabel;
+      list.push(none);
+      for (const entry of COUNTRY_REFERENCE) {
+        const option = document.createElement("option");
+        option.setAttribute("value", entry.iso2);
+        option.textContent = entry.name;
+        list.push(option);
+      }
+      return list;
+    };
+    const tripSelect = el("trip-country");
+    if (tripSelect) {
+      const current = tripSelect.value;
+      tripSelect.replaceChildren(...options("Choose a country"));
+      if (current) tripSelect.value = current;
+    }
+    const pick = el("safety-pick");
+    if (pick) {
+      const current = pick.value;
+      pick.replaceChildren(...options("Trip country"));
+      if (current) pick.value = current;
+    }
+  }
+
+  function fillTripCountry(code) {
+    const select = el("trip-country");
+    if (!select) return;
+    const normalized = normalizeCountryCode(code || "");
+    // A newer device may have set a country this build does not know. Keep it
+    // selectable so editing another field cannot silently clear the code.
+    if (normalized && !COUNTRY_CODES.includes(normalized)) {
+      const present =
+        Array.isArray(select.children) &&
+        select.children.some((child) => typeof child.getAttribute === "function" && child.getAttribute("value") === normalized);
+      if (!present) {
+        const option = document.createElement("option");
+        option.setAttribute("value", normalized);
+        option.textContent = `${normalized} (no reference)`;
+        select.appendChild(option);
+      }
+    }
+    fill("trip-country", normalized || "");
+  }
+
+  function renderSafety() {
+    const trip = currentTrip();
+    const contacts = sortedContacts();
+    const tripCode = trip ? normalizeCountryCode(trip.fields.countryCode || "") : null;
+    const pickedCode = normalizeCountryCode(safetyCountryPick);
+    const effectiveCode = pickedCode || tripCode;
+    const reference = effectiveCode ? countryReference(effectiveCode) : null;
+
+    setText(
+      "safety-hint",
+      contacts.length > 0
+        ? `${contacts.length} emergency contact${contacts.length === 1 ? "" : "s"}`
+        : "Emergency numbers and who to call"
+    );
+    setText("safety-trip", trip ? `Trip: ${trip.fields.title}` : "No trip set up yet.");
+
+    const pick = el("safety-pick");
+    if (pick) pick.value = reference ? reference.iso2 : "";
+
+    const numbersBox = el("safety-emergency");
+    if (numbersBox) {
+      numbersBox.replaceChildren();
+      if (!effectiveCode) {
+        addText(
+          numbersBox,
+          "p",
+          trip
+            ? "Choose the trip country in the Captain's cabin to see its emergency numbers."
+            : "Set up a trip to see local emergency numbers.",
+          "note"
+        );
+      } else if (!reference) {
+        // Fail closed: never guess a number for a country this build does not
+        // know, even though the code is a valid ISO shape.
+        addText(
+          numbersBox,
+          "p",
+          `No built-in reference for ${effectiveCode}. Check the number posted in the cabin or hotel, and add a family contact below.`,
+          "note bad"
+        );
+      } else {
+        addText(numbersBox, "h3", `Emergency in ${reference.name}`);
+        const list = document.createElement("ul");
+        list.className = "call-list";
+        for (const item of emergencyNumbers(reference)) {
+          const li = document.createElement("li");
+          addText(li, "span", item.label, "call-label");
+          const link = makeCallLink(item.number, item.number, "emergency-call");
+          if (link) {
+            link.setAttribute("data-country", reference.iso2);
+            li.appendChild(link);
+          }
+          list.appendChild(li);
+        }
+        numbersBox.appendChild(list);
+        if (reference.note) addText(numbersBox, "p", reference.note, "note small");
+      }
+    }
+
+    const contactsBox = el("safety-contacts");
+    if (contactsBox) {
+      contactsBox.replaceChildren();
+      if (contacts.length === 0) {
+        addText(
+          contactsBox,
+          "li",
+          "No emergency contacts yet. A parent can add them in the Captain's cabin.",
+          "note"
+        );
+      }
+      for (const contact of contacts.slice(0, CONTACT_RENDER_CAP)) {
+        const li = document.createElement("li");
+        li.className = "contact";
+        const title = [
+          contact.fields.primary ? "★" : "",
+          contact.fields.name,
+          contact.fields.relationship ? `(${contact.fields.relationship})` : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        addText(li, "span", title, "contact-name");
+        const link = makeCallLink(contact.fields.phone, contact.fields.phone, "contact-call");
+        if (link) {
+          link.setAttribute("data-record-id", contact.id);
+          li.appendChild(link);
+        }
+        addText(li, "span", contactKindLabel(contact.fields.kind), "tag");
+        if (contact.fields.notes) addText(li, "p", contact.fields.notes, "contact-notes");
+        contactsBox.appendChild(li);
+      }
+      if (contacts.length > CONTACT_RENDER_CAP) {
+        addText(contactsBox, "li", `Showing ${CONTACT_RENDER_CAP} of ${contacts.length} contacts.`, "note");
+      }
+    }
+
+    const meetingBox = el("safety-meeting");
+    if (meetingBox) {
+      meetingBox.replaceChildren();
+      const meetings = trip ? store.listRecords("meeting-point", { tripId: trip.id }) : [];
+      const ordered = [
+        ...meetings.filter((meeting) => meeting.fields.emergency),
+        ...meetings.filter((meeting) => !meeting.fields.emergency),
+      ];
+      if (trip && trip.fields.emergencyInstructions) {
+        addText(meetingBox, "p", trip.fields.emergencyInstructions, "emergency-instructions");
+      }
+      for (const meeting of ordered.slice(0, MEETING_RENDER_CAP)) {
+        const row = document.createElement("p");
+        row.className = meeting.fields.emergency ? "meeting emergency" : "meeting";
+        row.textContent = [
+          meeting.fields.emergency ? "EMERGENCY" : "",
+          meeting.fields.label,
+          meetingTimeLabel(meeting.fields, trip),
+          meeting.fields.address,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        meetingBox.appendChild(row);
+        if (meeting.fields.instructions) {
+          addText(meetingBox, "p", meeting.fields.instructions, "meeting-instructions");
+        }
+      }
+      if (!trip || (!trip.fields.emergencyInstructions && ordered.length === 0)) {
+        addText(
+          meetingBox,
+          "p",
+          "No emergency meeting point yet. A parent can add one in the Captain's cabin.",
+          "note"
+        );
+      }
+    }
+
+    const referenceBox = el("safety-reference");
+    if (referenceBox) {
+      referenceBox.replaceChildren();
+      if (!reference) {
+        addText(
+          referenceBox,
+          "p",
+          effectiveCode
+            ? `No built-in country reference for ${effectiveCode}.`
+            : "Pick a country to see its reference card.",
+          "note"
+        );
+      } else {
+        const rows = [
+          ["Emergency numbers", emergencyNumbers(reference).map((item) => `${item.label} ${item.number}`).join(" · ")],
+          ["Calling code", reference.dialCode],
+          ["Currency", reference.currency],
+          ["Drives on the", reference.drivingSide === "left" ? "left" : "right"],
+          ["Plugs", `${reference.plugTypes.join(", ")} · ${reference.voltage} V`],
+          ["Time zones", reference.timeZones.join(", ")],
+          ["Languages", reference.languages.join(", ")],
+        ];
+        const dl = document.createElement("dl");
+        for (const [term, value] of rows) {
+          addText(dl, "dt", term);
+          addText(dl, "dd", value);
+        }
+        referenceBox.appendChild(dl);
+        if (reference.note) addText(referenceBox, "p", reference.note, "note small");
+      }
+    }
+  }
+
+  // Parent-only management list in the Captain's cabin. It lives beside the
+  // conflict-free safety view so a parent can edit without leaving the page.
+  function renderContactEditor(canEdit) {
+    const list = el("emergency-contacts");
+    if (!list) return;
+    list.replaceChildren();
+    if (!canEdit) return;
+    const contacts = sortedContacts();
+    if (contacts.length === 0) {
+      addText(list, "li", "No emergency contacts yet.", "note");
+      return;
+    }
+    for (const contact of contacts.slice(0, CONTACT_RENDER_CAP)) {
+      const li = document.createElement("li");
+      addText(li, "span", `${contact.fields.name}${contact.fields.primary ? " ★" : ""}`, "device-name");
+      const call = makeCallLink(contact.fields.phone, contact.fields.phone, "contact-call");
+      if (call) {
+        call.setAttribute("data-record-id", contact.id);
+        li.appendChild(call);
+      }
+      li.appendChild(makeButton("Edit", () => startEdit("emergency-contact", contact), contact, "edit"));
+      li.appendChild(makeButton("Delete", () => deleteRecord(contact, "emergency-note"), contact, "delete"));
+      list.appendChild(li);
+    }
+  }
+
   function render() {
     const deviceId = store.getDeviceId();
     const canEdit = sync.sessionRole() === "parent";
@@ -599,6 +893,8 @@ export function boot() {
     setHidden("itinerary-forms", !deviceId || !canEdit);
     setHidden("wallet-forms", !deviceId || !canEdit);
     setHidden("documents-section", !deviceId);
+    setHidden("emergency-form", !canEdit);
+    setHidden("emergency-contacts", !canEdit);
     setText("session-status", sessionStatusText());
     setNetStatus();
 
@@ -691,6 +987,8 @@ export function boot() {
     else setSyncStatus(sync.hasSession() ? "All changes synced" : "");
     renderSyncMeta();
     renderFamily(canEdit);
+    renderSafety();
+    renderContactEditor(canEdit);
   }
 
   function buildRecord(type, fields, existing) {
@@ -769,6 +1067,7 @@ export function boot() {
       fill("trip-start", fields.startDate || "");
       fill("trip-timezone", fields.timeZone || "");
       fill("trip-emergency", fields.emergencyInstructions || "");
+      fillTripCountry(fields.countryCode || "");
       setText("trip-note", "Editing this trip — save to update.");
     } else if (type === "itinerary-day") {
       fill("day-trip", fields.tripId);
@@ -841,6 +1140,15 @@ export function boot() {
       fill("document-expiry", fields.expiryDate || "");
       fill("document-notes", fields.notes || "");
       setText("document-note", "Editing this document — save to update.");
+    } else if (type === "emergency-contact") {
+      fill("emergency-kind", fields.kind || "family");
+      fill("emergency-name", fields.name);
+      fill("emergency-relationship", fields.relationship || "");
+      fill("emergency-phone", fields.phone);
+      fill("emergency-notes", fields.notes || "");
+      const primary = el("emergency-primary");
+      if (primary) primary.checked = fields.primary === true;
+      setText("emergency-note", "Editing this contact — save to update.");
     }
     setText("itinerary-note", "Editing a saved item — save to update.");
   }
@@ -942,6 +1250,9 @@ export function boot() {
       return;
     }
     const existing = editing && editing.type === "trip" ? editing.record : null;
+    const countryCode = normalizeCountryCode(
+      field("trip-country", existing ? existing.fields.countryCode || "" : "")
+    );
     const fields = {
       title,
       destination: val("trip-destination"),
@@ -952,6 +1263,7 @@ export function boot() {
         "trip-emergency",
         existing ? existing.fields.emergencyInstructions || "" : ""
       ),
+      countryCode: countryCode || "",
     };
     const record = buildRecord("trip", fields, existing);
     fill("trip-title", "");
@@ -1252,6 +1564,51 @@ export function boot() {
     if (editing && editing.type === "travel-document") editing = null;
     const saved = await saveOfflineFirst(record, "document-note");
     if (saved) setText("document-note", existing ? "Document updated." : "Document saved.");
+  });
+
+  // --- safety center handlers (WS4) ----------------------------------------
+
+  on("emergency-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("emergency-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("emergency-note", "Only a parent device can edit emergency contacts.");
+      return;
+    }
+    const existing = editing && editing.type === "emergency-contact" ? editing.record : null;
+    const fields = {
+      kind: field("emergency-kind", existing ? existing.fields.kind : "family"),
+      name: val("emergency-name"),
+      relationship: field("emergency-relationship", existing ? existing.fields.relationship || "" : ""),
+      phone: field("emergency-phone", existing ? existing.fields.phone || "" : ""),
+      notes: field("emergency-notes", existing ? existing.fields.notes || "" : ""),
+      primary: checked("emergency-primary"),
+    };
+    if (!fields.name) {
+      setText("emergency-note", "Give the contact a name.");
+      return;
+    }
+    if (!isValidEmergencyPhone(fields.phone)) {
+      setText("emergency-note", "Enter a dialable phone number (digits, spaces, +, - or parentheses).");
+      return;
+    }
+    const record = buildRecord("emergency-contact", fields, existing);
+    for (const id of ["emergency-name", "emergency-relationship", "emergency-phone", "emergency-notes"]) {
+      fill(id, "");
+    }
+    const primary = el("emergency-primary");
+    if (primary) primary.checked = false;
+    if (editing && editing.type === "emergency-contact") editing = null;
+    const saved = await saveOfflineFirst(record, "emergency-note");
+    if (saved) setText("emergency-note", existing ? "Contact updated." : "Contact saved.");
+  });
+
+  // The country picker is a memory-only view switch: it never edits the trip
+  // and never persists which card was read.
+  on("safety-pick", "change", () => {
+    const chosen = val("safety-pick");
+    safetyCountryPick = countryReference(chosen) ? normalizeCountryCode(chosen) : null;
+    renderSafety();
   });
 
   // --- family remote: sea chip, ship map, postcards, packing, cabin --------
@@ -1999,6 +2356,9 @@ export function boot() {
   refreshView();
   if (typeof window.addEventListener === "function") setInterval(refreshView, 30000); // real browsers only, not the test DOM
 
+  // Country lists are built from the bundled reference once per boot; no
+  // network request and no shared state outside this closure.
+  populateCountryOptions();
   render();
 }
 

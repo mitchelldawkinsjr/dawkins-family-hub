@@ -67,6 +67,10 @@
             <span class="b-icon" aria-hidden="true">📖</span>
             <span><strong>Today's story</strong><small id="story-hint">Add a moment from today</small></span>
           </button>
+          <button class="big b-card b-safety" type="button" data-open="safety-sheet">
+            <span class="b-icon" aria-hidden="true">🛟</span>
+            <span><strong>Safety &amp; help</strong><small id="safety-hint">Emergency numbers and who to call</small></span>
+          </button>
           <button class="big b-card" type="button" data-open="packing-sheet">
             <span class="b-icon mango" aria-hidden="true">🧳</span>
             <span><strong>Packing list</strong><small id="packing-hint">Nothing on the list yet</small></span>
@@ -239,6 +243,25 @@
     </div>
   </section>
 
+  <section id="safety-sheet" class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="safety-title" hidden>
+    <div class="sheet-card safety">
+      <h2 id="safety-title">🛟 Safety &amp; help</h2>
+      <p id="safety-trip" class="note"></p>
+      <div id="safety-emergency" class="safety-block"></div>
+      <label class="pick">Show another country
+        <select id="safety-pick"></select>
+      </label>
+      <h3>Family emergency contacts</h3>
+      <ul id="safety-contacts" class="contacts"></ul>
+      <h3>Where to meet</h3>
+      <div id="safety-meeting" class="safety-block"></div>
+      <h3>Country reference</h3>
+      <div id="safety-reference" class="safety-block"></div>
+      <p class="note small">Built-in offline snapshot. Numbers, plugs and rules can change — check the number posted in your cabin or hotel. Call local emergency services first, then a family contact.</p>
+      <button class="btn ghost" type="button" data-close>Close</button>
+    </div>
+  </section>
+
   <section id="cabin-sheet" class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="cabin-title" hidden>
     <div class="sheet-card">
       <h2 id="cabin-title">⚓ Captain's cabin</h2>
@@ -254,6 +277,26 @@
       <button id="hide-code" class="btn ghost" type="button" hidden>Hide code</button>
       <p id="cabin-note" class="note" role="status"></p>
 
+      <h3>Emergency contacts</h3>
+      <p class="note">These show in Safety &amp; help on every family phone, even offline. Only a parent can change them.</p>
+      <ul id="emergency-contacts" class="contacts"></ul>
+      <form id="emergency-form" class="stack">
+        <select id="emergency-kind">
+          <option value="family">Family</option>
+          <option value="medical">Medical</option>
+          <option value="insurance">Insurance</option>
+          <option value="embassy">Embassy</option>
+          <option value="other">Other</option>
+        </select>
+        <input id="emergency-name" maxlength="80" placeholder="Name, e.g. Mom or Dr. Lee">
+        <input id="emergency-relationship" maxlength="40" placeholder="Relationship (optional)">
+        <input id="emergency-phone" maxlength="30" inputmode="tel" placeholder="Phone, e.g. +1 242 555 0100">
+        <textarea id="emergency-notes" maxlength="500" placeholder="Notes (optional)"></textarea>
+        <label class="check"><input id="emergency-primary" type="checkbox"> Call this one first</label>
+        <button class="btn primary" type="submit">Save contact</button>
+      </form>
+      <p id="emergency-note" class="note"></p>
+
       <h3>Router, Wi-Fi QR &amp; privacy</h3>
       <p class="note">Router health, internet status, connected devices, the Wi-Fi QR with its printable door sheet, and the VPN, ad blocking and Tailscale switches are on the router's own Captain's cabin page. That page has its own parents-only address, so this family app never holds router passwords.</p>
 
@@ -261,6 +304,9 @@
       <form id="trip-form" class="stack" hidden>
         <input id="trip-title" maxlength="120" placeholder="Trip title">
         <input id="trip-destination" maxlength="120" placeholder="Destination">
+        <label class="pick">Country for emergency numbers
+          <select id="trip-country"></select>
+        </label>
         <input id="trip-start" placeholder="Start date YYYY-MM-DD">
         <input id="trip-timezone" placeholder="Time zone, e.g. America/New_York">
         <textarea id="trip-emergency" maxlength="2000" placeholder="Emergency meeting instructions"></textarea>

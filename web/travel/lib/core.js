@@ -56,6 +56,8 @@ export const RECORD_TYPES = [
   "ticket",
   "reservation",
   "travel-document",
+  // WS4 — family emergency contacts shown in the safety center.
+  "emergency-contact",
   "check-in",
 ];
 
@@ -84,6 +86,351 @@ export function omitUnknownSensitive(type, fields, existing) {
   }
   return out;
 }
+
+// --- WS4 safety center: country reference ----------------------------------
+// A small, curated offline reference for the ports this family actually visits
+// (the Mediterranean and the western Caribbean). It is static data and is
+// never fetched, so the safety center works with the WAN down. It is a
+// convenience snapshot, not an authority: numbers and entry rules change, the
+// UI tells the traveller to confirm the number posted in the cabin or hotel,
+// and an unknown country fails closed (the safety center shows no numbers
+// rather than guessing one).
+//
+// Additive within schema v1: a trip gains an optional `countryCode` and the
+// `emergency-contact` record type is new. An older build tolerates the extra
+// trip field and quarantines the unknown record type, so nothing is corrupted.
+
+export const COUNTRY_REFERENCE_REVISION = 1;
+
+const COUNTRY_ROWS = [
+  {
+    iso2: "US",
+    name: "United States",
+    region: "North America",
+    emergency: { general: "911" },
+    dialCode: "+1",
+    currency: "USD",
+    drivingSide: "right",
+    plugTypes: ["A", "B"],
+    voltage: 120,
+    timeZones: ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"],
+    languages: ["English"],
+    note: "911 reaches police, fire and ambulance from any phone.",
+  },
+  {
+    iso2: "CA",
+    name: "Canada",
+    region: "North America",
+    emergency: { general: "911" },
+    dialCode: "+1",
+    currency: "CAD",
+    drivingSide: "right",
+    plugTypes: ["A", "B"],
+    voltage: 120,
+    timeZones: ["America/St_Johns", "America/Halifax", "America/Toronto", "America/Winnipeg", "America/Regina", "America/Edmonton", "America/Vancouver"],
+    languages: ["English", "French"],
+    note: "",
+  },
+  {
+    iso2: "MX",
+    name: "Mexico",
+    region: "North America",
+    emergency: { general: "911" },
+    dialCode: "+52",
+    currency: "MXN",
+    drivingSide: "right",
+    plugTypes: ["A", "B"],
+    voltage: 127,
+    timeZones: ["America/Mexico_City", "America/Tijuana"],
+    languages: ["Spanish"],
+    note: "",
+  },
+  {
+    iso2: "BS",
+    name: "Bahamas",
+    region: "Caribbean",
+    emergency: { general: "911" },
+    dialCode: "+1 242",
+    currency: "BSD",
+    drivingSide: "left",
+    plugTypes: ["A", "B"],
+    voltage: 120,
+    timeZones: ["America/Nassau"],
+    languages: ["English"],
+    note: "",
+  },
+  {
+    iso2: "PR",
+    name: "Puerto Rico",
+    region: "Caribbean",
+    emergency: { general: "911" },
+    dialCode: "+1 787",
+    currency: "USD",
+    drivingSide: "right",
+    plugTypes: ["A", "B"],
+    voltage: 120,
+    timeZones: ["America/Puerto_Rico"],
+    languages: ["Spanish", "English"],
+    note: "",
+  },
+  {
+    iso2: "DO",
+    name: "Dominican Republic",
+    region: "Caribbean",
+    emergency: { general: "911" },
+    dialCode: "+1 809",
+    currency: "DOP",
+    drivingSide: "right",
+    plugTypes: ["A", "B"],
+    voltage: 110,
+    timeZones: ["America/Santo_Domingo"],
+    languages: ["Spanish"],
+    note: "",
+  },
+  {
+    iso2: "KY",
+    name: "Cayman Islands",
+    region: "Caribbean",
+    emergency: { general: "911" },
+    dialCode: "+1 345",
+    currency: "KYD",
+    drivingSide: "left",
+    plugTypes: ["A", "B"],
+    voltage: 120,
+    timeZones: ["America/Cayman"],
+    languages: ["English"],
+    note: "",
+  },
+  {
+    iso2: "MT",
+    name: "Malta",
+    region: "Mediterranean",
+    emergency: { general: "112" },
+    dialCode: "+356",
+    currency: "EUR",
+    drivingSide: "left",
+    plugTypes: ["G"],
+    voltage: 230,
+    timeZones: ["Europe/Malta"],
+    languages: ["Maltese", "English"],
+    note: "112 is the single European emergency number.",
+  },
+  {
+    iso2: "GB",
+    name: "United Kingdom",
+    region: "Europe",
+    emergency: { general: "999" },
+    dialCode: "+44",
+    currency: "GBP",
+    drivingSide: "left",
+    plugTypes: ["G"],
+    voltage: 230,
+    timeZones: ["Europe/London"],
+    languages: ["English"],
+    note: "112 also reaches the same emergency service.",
+  },
+  {
+    iso2: "FR",
+    name: "France",
+    region: "Europe",
+    emergency: { general: "112", police: "17", ambulance: "15", fire: "18" },
+    dialCode: "+33",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "E"],
+    voltage: 230,
+    timeZones: ["Europe/Paris"],
+    languages: ["French"],
+    note: "",
+  },
+  {
+    iso2: "ES",
+    name: "Spain",
+    region: "Europe",
+    emergency: { general: "112" },
+    dialCode: "+34",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "F"],
+    voltage: 230,
+    timeZones: ["Europe/Madrid"],
+    languages: ["Spanish"],
+    note: "112 is the single European emergency number.",
+  },
+  {
+    iso2: "IT",
+    name: "Italy",
+    region: "Europe",
+    emergency: { general: "112", police: "113", ambulance: "118", fire: "115" },
+    dialCode: "+39",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "F", "L"],
+    voltage: 230,
+    timeZones: ["Europe/Rome"],
+    languages: ["Italian"],
+    note: "",
+  },
+  {
+    iso2: "PT",
+    name: "Portugal",
+    region: "Europe",
+    emergency: { general: "112" },
+    dialCode: "+351",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "F"],
+    voltage: 230,
+    timeZones: ["Europe/Lisbon"],
+    languages: ["Portuguese"],
+    note: "112 is the single European emergency number.",
+  },
+  {
+    iso2: "GR",
+    name: "Greece",
+    region: "Europe",
+    emergency: { general: "112", police: "100", ambulance: "166", fire: "199" },
+    dialCode: "+30",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "F"],
+    voltage: 230,
+    timeZones: ["Europe/Athens"],
+    languages: ["Greek"],
+    note: "",
+  },
+  {
+    iso2: "HR",
+    name: "Croatia",
+    region: "Europe",
+    emergency: { general: "112", police: "192", ambulance: "194", fire: "193" },
+    dialCode: "+385",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "F"],
+    voltage: 230,
+    timeZones: ["Europe/Zagreb"],
+    languages: ["Croatian"],
+    note: "",
+  },
+  {
+    iso2: "NL",
+    name: "Netherlands",
+    region: "Europe",
+    emergency: { general: "112" },
+    dialCode: "+31",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "F"],
+    voltage: 230,
+    timeZones: ["Europe/Amsterdam"],
+    languages: ["Dutch"],
+    note: "112 is the single European emergency number.",
+  },
+  {
+    iso2: "DE",
+    name: "Germany",
+    region: "Europe",
+    emergency: { general: "112", police: "110" },
+    dialCode: "+49",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "F"],
+    voltage: 230,
+    timeZones: ["Europe/Berlin"],
+    languages: ["German"],
+    note: "",
+  },
+  {
+    iso2: "BE",
+    name: "Belgium",
+    region: "Europe",
+    emergency: { general: "112", police: "101" },
+    dialCode: "+32",
+    currency: "EUR",
+    drivingSide: "right",
+    plugTypes: ["C", "E"],
+    voltage: 230,
+    timeZones: ["Europe/Brussels"],
+    languages: ["Dutch", "French", "German"],
+    note: "",
+  },
+];
+
+function freezeCountry(entry) {
+  return Object.freeze({
+    ...entry,
+    emergency: Object.freeze({ ...entry.emergency }),
+    plugTypes: Object.freeze([...entry.plugTypes]),
+    timeZones: Object.freeze([...entry.timeZones]),
+    languages: Object.freeze([...entry.languages]),
+  });
+}
+
+export const COUNTRY_REFERENCE = Object.freeze(COUNTRY_ROWS.map(freezeCountry));
+
+// Map lookup (not an object) so a hostile key such as "__proto__" can never
+// reach a prototype property.
+const COUNTRY_BY_CODE = new Map();
+for (const entry of COUNTRY_REFERENCE) COUNTRY_BY_CODE.set(entry.iso2, entry);
+
+export const COUNTRY_CODES = Object.freeze(COUNTRY_REFERENCE.map((entry) => entry.iso2));
+
+// ISO 3166-1 alpha-2 shape only. Unknown codes are accepted by the record
+// validator (forward compatibility with a newer device) but the safety center
+// fails closed when it has no reference for them.
+export const COUNTRY_CODE_RE = /^[A-Z]{2}$/;
+
+export function normalizeCountryCode(value) {
+  if (typeof value !== "string") return null;
+  const code = value.trim().toUpperCase();
+  return COUNTRY_CODE_RE.test(code) ? code : null;
+}
+
+export function countryReference(value) {
+  const code = normalizeCountryCode(value);
+  return code ? COUNTRY_BY_CODE.get(code) || null : null;
+}
+
+// Ordered call rows for the safety center. Only complete, digit-only numbers
+// are returned, so nothing renderable is ever fabricated from partial data.
+const EMERGENCY_LABELS = Object.freeze([
+  ["general", "Emergency"],
+  ["police", "Police"],
+  ["ambulance", "Ambulance"],
+  ["fire", "Fire"],
+]);
+
+export function emergencyNumbers(entry) {
+  if (!entry || typeof entry !== "object" || !entry.emergency || typeof entry.emergency !== "object") return [];
+  const rows = [];
+  for (const [key, label] of EMERGENCY_LABELS) {
+    const number = entry.emergency[key];
+    if (typeof number === "string" && /^[0-9]{2,7}$/.test(number)) rows.push({ key, label, number, tel: `tel:${number}` });
+  }
+  return rows;
+}
+
+// A dialable family number: optional leading +, digits, spaces, parentheses
+// and dashes. Emergency short codes such as France's 17/15/18 are two digits,
+// so two characters after the leading digit are allowed. The `tel:` href is
+// rebuilt from digits only, so a stored value can never become a script or
+// data URL.
+export const EMERGENCY_PHONE_RE = /^\+?[0-9][0-9 ()-]{1,29}$/;
+
+export function isValidEmergencyPhone(value) {
+  return typeof value === "string" && EMERGENCY_PHONE_RE.test(value.trim());
+}
+
+export function toTelHref(value) {
+  if (!isValidEmergencyPhone(value)) return null;
+  const trimmed = value.trim();
+  const digits = trimmed.replace(/[^0-9]/g, "");
+  if (digits.length < 2) return null;
+  return trimmed.startsWith("+") ? `tel:+${digits}` : `tel:${digits}`;
+}
+
+export const EMERGENCY_CONTACT_KINDS = Object.freeze(["family", "medical", "insurance", "embassy", "other"]);
 
 export function isValidId(id) {
   return typeof id === "string" && ID_RE.test(id);
@@ -313,6 +660,9 @@ function validateFields(type, fields) {
     optionalTimeZone(fields);
     str(fields.notes, { label: "notes", required: false, max: 2000 });
     str(fields.emergencyInstructions, { label: "emergencyInstructions", required: false, max: 2000 });
+    if (fields.countryCode !== undefined && fields.countryCode !== "" && !COUNTRY_CODE_RE.test(fields.countryCode)) {
+      throw new RecordError("invalid_country_code", fields.countryCode);
+    }
     return;
   }
   if (type === "journal-entry") {
@@ -433,6 +783,23 @@ function validateFields(type, fields) {
     str(fields.notes, { label: "notes", required: false, max: 2000 });
     if (fields.issueDate && fields.expiryDate && fields.expiryDate < fields.issueDate) {
       throw new RecordError("invalid_fields", "expiryDate must not be before issueDate");
+    }
+    return;
+  }
+  // --- WS4 safety center ---------------------------------------------------
+  // Family emergency contacts are family-shared safety data (the same
+  // visibility as a reservation phone number) so a child can read and call
+  // them offline. Only a parent device can create, edit or tombstone one.
+  if (type === "emergency-contact") {
+    requiredEnum(fields, "kind", EMERGENCY_CONTACT_KINDS);
+    str(fields.name, { label: "name", required: true, max: 80 });
+    str(fields.relationship, { label: "relationship", required: false, max: 40 });
+    if (typeof fields.phone !== "string" || !isValidEmergencyPhone(fields.phone)) {
+      throw new RecordError("invalid_fields", "phone must be a dialable number");
+    }
+    str(fields.notes, { label: "notes", required: false, max: 500 });
+    if (typeof fields.primary !== "boolean") {
+      throw new RecordError("invalid_fields", "primary must be boolean");
     }
     return;
   }

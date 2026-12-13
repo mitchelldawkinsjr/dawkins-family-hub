@@ -266,6 +266,37 @@ a.big { text-decoration: none; color: inherit; }
 .expiry.soon { color: var(--choppy-ink); }
 .document.soon { border-left-color: var(--mango); }
 
+/* WS4 safety center & country reference */
+.b-safety { background: var(--surface-high); }
+.safety-block { margin: 0.4rem 0 0.8rem; }
+.safety-block h3 { margin-top: 0.2rem; }
+.call-list, .contacts { list-style: none; padding: 0; margin: 0.2rem 0; display: grid; gap: 0.35rem; }
+.call-list li, .contacts li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  min-height: 48px; padding: 0.4rem 0.7rem; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.call-label { flex: 1; font-weight: 700; }
+.call-number {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  min-height: 44px; padding: 0 0.9rem; border-radius: 999px;
+  background: var(--teal-strong); color: var(--on-teal);
+  font-weight: 800; font-size: 1.05rem; text-decoration: none;
+  border: 2px solid transparent;
+}
+.call-number::before { content: "📞"; font-size: 0.95rem; }
+.call-number:active { transform: translateY(2px); }
+.contact { align-items: flex-start; }
+.contact .contact-name { flex: 1; font-weight: 700; }
+.contact .contact-notes { flex-basis: 100%; margin: 0; color: var(--ink-soft); font-size: 0.9rem; }
+.safety-block ul.contacts li.note { background: transparent; border: 0; }
+.safety-reference dl { margin: 0.2rem 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.8rem; }
+.safety-reference dt { color: var(--ink-soft); font-size: 0.85rem; }
+.safety-reference dd { margin: 0; font-weight: 600; }
+label.pick { display: block; margin: 0.4rem 0; font-size: 0.9rem; color: var(--ink-soft); }
+label.pick select { display: block; width: 100%; min-height: 44px; margin-top: 0.25rem; padding: 0 0.6rem; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-low); }
+.safety .note.bad { color: var(--coral-strong); font-weight: 700; }
+
 /* Tab bar */
 .tabbar {
   display: flex; background: var(--surface); border-top: 2px solid var(--line);
