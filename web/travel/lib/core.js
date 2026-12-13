@@ -87,6 +87,154 @@ export function omitUnknownSensitive(type, fields, existing) {
   return out;
 }
 
+// --- WS6 connectivity awareness -------------------------------------------
+// The travel companion can see the *browser's* network, but it is not the
+// router and must not pretend to be. LAN/Hub reachability comes from the
+// service's own unauthenticated `/health` endpoint; the WAN uplink and the
+// public internet are only reported when a *verified* provider interface
+// supplies them. No such interface exists in this build, so they stay
+// "unknown" and the UI says so instead of guessing. Starlink account
+// credentials, dish IDs and provider URLs are deliberately absent: the app
+// never asks for them and never stores them.
+
+export const CONNECTIVITY_REVISION = 1;
+
+export const UPLINK_KINDS = Object.freeze([
+  "starlink-mini-ethernet",
+  "starlink-mini-wifi",
+  "ship-wifi",
+  "cellular",
+  "marina-wifi",
+  "other",
+]);
+
+export const UPLINK_LABELS = Object.freeze({
+  "starlink-mini-ethernet": "Starlink Mini · Ethernet",
+  "starlink-mini-wifi": "Starlink Mini · Wi-Fi",
+  "ship-wifi": "Ship Wi-Fi",
+  cellular: "Cellular hotspot",
+  "marina-wifi": "Marina or hotel Wi-Fi",
+  other: "Other uplink",
+});
+
+const UPLINK_LOOKUP = new Map(UPLINK_KINDS.map((kind) => [kind, UPLINK_LABELS[kind]]));
+
+// A Map keeps hostile keys such as "__proto__" and "constructor" from ever
+// resolving to a prototype property.
+export function normalizeUplinkKind(value) {
+  if (typeof value !== "string") return null;
+  const kind = value.trim();
+  return UPLINK_LOOKUP.has(kind) ? kind : null;
+}
+
+export function uplinkLabel(value) {
+  const kind = normalizeUplinkKind(value);
+  return kind ? UPLINK_LOOKUP.get(kind) : "Not set";
+}
+
+export function usesStarlinkMini(value) {
+  const kind = normalizeUplinkKind(value);
+  return kind === "starlink-mini-ethernet" || kind === "starlink-mini-wifi";
+}
+
+// The honest status for this build. `supported: false` is not an error state:
+// it means the router firmware has no verified Starlink interface, so the
+// only correct answer is "not available here". A later workstream can replace
+// this constant only after adding a verified adapter and tests.
+export const STARLINK_PROVIDER_STATUS = Object.freeze({
+  supported: false,
+  reason: "no_verified_interface",
+  label: "Starlink Mini status is not available on this build",
+  detail:
+    "This app has no verified interface to the dish, so it shows no signal, data use or account details. Check the Starlink app; never enter Starlink credentials here.",
+});
+
+// Connectivity dependency list shown in the connection sheet. Local media and
+// downloaded travel data survive an uplink loss; sync, Tailscale and external
+// services do not.
+export const CONNECTIVITY_DEPENDENCIES = Object.freeze([
+  Object.freeze({
+    service: "Downloaded travel tools",
+    needs: "nothing",
+    detail: "Itinerary, tickets, documents, safety and packing stay on this device.",
+  }),
+  Object.freeze({
+    service: "Family sync",
+    needs: "family-hub",
+    detail: "New changes share when this phone reaches the travel router's LAN.",
+  }),
+  Object.freeze({
+    service: "Cinema and Little Sprouts",
+    needs: "family-hub",
+    detail: "They play on the travel router's Wi-Fi without an internet uplink.",
+  }),
+  Object.freeze({
+    service: "Tailscale and external services",
+    needs: "internet",
+    detail: "They need a working uplink to the internet; they are not local.",
+  }),
+]);
+
+const LINK_STATES = Object.freeze(["up", "down", "unknown"]);
+
+export function normalizeLinkState(value) {
+  return LINK_STATES.includes(value) ? value : "unknown";
+}
+
+// Derive the three independent layers the dashboard must show:
+//   1. the family hub on the LAN (probed, not assumed);
+//   2. the WAN uplink (unknown without a verified provider);
+//   3. the public internet (unknown without a remote probe).
+// A forged provider argument is ignored entirely, so substituted evidence can
+// never turn "unknown" into "up".
+export function deriveConnectivity({ online = null, hub = "unknown", uplink = null } = {}) {
+  const phone = online === true ? "up" : online === false ? "down" : "unknown";
+  const hubState = phone === "down" ? "down" : normalizeLinkState(hub);
+  const kind = normalizeUplinkKind(uplink);
+  const starlink = usesStarlinkMini(kind);
+
+  let headline;
+  if (phone === "down") headline = "This phone is offline — saved travel tools still work.";
+  else if (hubState === "down") headline = "Family hub not reachable — saved travel tools still work.";
+  else if (hubState === "up") headline = "Family hub reachable. Uplink and internet are not reported by this build.";
+  else headline = "Checking the family network.";
+
+  const layers = [
+    {
+      key: "lan",
+      label: "Family hub (LAN)",
+      state: hubState,
+      detail:
+        hubState === "up"
+          ? "The travel service answered on this network."
+          : hubState === "down"
+            ? "The travel service did not answer; cached trips and documents still render."
+            : "Not checked yet — tap Check again.",
+    },
+    {
+      key: "wan",
+      label: "Uplink (WAN)",
+      state: "unknown",
+      detail: starlink
+        ? `${uplinkLabel(kind)} is the planned uplink. ${STARLINK_PROVIDER_STATUS.detail}`
+        : kind
+          ? `${uplinkLabel(kind)} is the planned uplink. This browser cannot read the router's WAN link.`
+          : "No planned uplink is set on the trip. This browser cannot read the router's WAN link.",
+    },
+    {
+      key: "internet",
+      label: "Internet",
+      state: "unknown",
+      detail:
+        phone === "down"
+          ? "Airplane mode or no network. Everything downloaded here stays available."
+          : "Not verified on this build. This app never assumes a ship or Starlink uplink is online.",
+    },
+  ];
+
+  return { revision: CONNECTIVITY_REVISION, phone, headline, layers, provider: STARLINK_PROVIDER_STATUS };
+}
+
 // --- WS4 safety center: country reference ----------------------------------
 // A small, curated offline reference for the ports this family actually visits
 // (the Mediterranean and the western Caribbean). It is static data and is
@@ -662,6 +810,9 @@ function validateFields(type, fields) {
     str(fields.emergencyInstructions, { label: "emergencyInstructions", required: false, max: 2000 });
     if (fields.countryCode !== undefined && fields.countryCode !== "" && !COUNTRY_CODE_RE.test(fields.countryCode)) {
       throw new RecordError("invalid_country_code", fields.countryCode);
+    }
+    if (fields.uplink !== undefined && fields.uplink !== "" && !UPLINK_LOOKUP.has(fields.uplink)) {
+      throw new RecordError("invalid_uplink", fields.uplink);
     }
     return;
   }

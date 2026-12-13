@@ -340,6 +340,20 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: not-allowed; }
   background: var(--surface-2); border: 2px dashed var(--teal);
 }
 
+/* Connection sheet: three independent layers, never a single online guess. */
+.connection-layers { display: grid; gap: 0.5rem; margin: 0.7rem 0; }
+.connection-row {
+  display: grid; gap: 0.15rem; padding: 0.6rem 0.8rem;
+  border-radius: 14px; border: 2px solid var(--line); background: var(--surface);
+}
+.connection-row strong { font-size: 0.95rem; }
+.connection-row[data-state="up"] { border-color: var(--palm); background: var(--calm-bg); color: var(--calm-ink); }
+.connection-row[data-state="down"] { border-color: var(--coral-strong); background: var(--stormy-bg); color: var(--stormy-ink); }
+.connection-row[data-state="unknown"] { background: var(--surface-2); }
+.connection-deps { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.35rem; }
+.connection-deps li { padding: 0.45rem 0.7rem; border-radius: 12px; background: var(--surface); font-size: 0.9rem; }
+.connection-deps li.needs-internet { border-left: 4px solid var(--mango); }
+
 /* Onboarding cards */
 .onboard { margin: 0.6rem 1rem; }
 .card { padding: 1.1rem; border-radius: var(--radius); background: var(--surface); border: 2px solid var(--line); box-shadow: var(--shadow); overflow-y: auto; }
