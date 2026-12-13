@@ -252,6 +252,8 @@ test("the playlist definitions in the repo parse and stay inside the library", a
       assert.ok(!item.includes("..") && !item.startsWith("/"), item);
       // The repo is public: home videos and imports (family names) go in a private --playlists file.
       assert.ok(!item.includes("/") || /^jellyfin-media\/(movies|tv)\//.test(item), `only movies and shows here: ${item}`);
+      // Files checked by eye that hold a different (older-rated) film than their library title says.
+      assert.ok(!/Deathly Hallows|Chronicles of Riddick|Next Karate Kid/.test(item), `mislabeled file: ${item}`);
     }
   }
   assert.equal(new Set(defs.map((d) => d.name)).size, defs.length, "playlist names are unique");
