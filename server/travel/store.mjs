@@ -156,6 +156,12 @@ export function createFamilyStore({ familyId, limits = LIMITS }) {
     }
     for (const raw of rawRecords) {
       const recordId = raw && typeof raw.id === "string" ? raw.id : null;
+      // A refusal returns the hub's copy (redacted like a pull) so the device
+      // can drop its refused local version; no record means "discard yours".
+      const reject = (reason) => {
+        const current = recordId ? records.get(recordId) : undefined;
+        results.push({ id: recordId, status: "rejected", reason, ...(current ? { record: redactForRole(current, author.role) } : {}) });
+      };
       try {
         if (!raw || typeof raw !== "object") throw new RecordError("invalid_envelope");
         // Trust boundary: authorship and family are derived from the session.
@@ -164,12 +170,12 @@ export function createFamilyStore({ familyId, limits = LIMITS }) {
         const existing = records.get(record.id) ?? null;
         const decision = authorizeMutation(record, author.role, existing);
         if (!decision.ok) {
-          results.push({ id: recordId, status: "rejected", reason: decision.reason });
+          reject(decision.reason);
           continue; // refused mutation never reaches the store or the pull log
         }
         const existingLive = existing !== null && !existing.deleted;
         if (!record.deleted && !existingLive && liveCount() >= limits.maxRecordsPerFamily) {
-          results.push({ id: recordId, status: "rejected", reason: "family_record_cap" });
+          reject("family_record_cap");
           continue;
         }
         const winner = existing ? mergeRecords(existing, record) : record;
@@ -191,11 +197,7 @@ export function createFamilyStore({ familyId, limits = LIMITS }) {
         while (changelog.length > limits.maxChangelogEntries) changelog.shift(); // evict oldest
         results.push({ id: recordId, status: "applied", record: stored });
       } catch (err) {
-        results.push({
-          id: recordId,
-          status: "rejected",
-          reason: err instanceof RecordError ? err.reason : "invalid_envelope",
-        });
+        reject(err instanceof RecordError ? err.reason : "invalid_envelope");
       }
     }
     return { results, usage: usage() };

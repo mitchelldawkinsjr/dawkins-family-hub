@@ -80,7 +80,7 @@ unreachable.
 | T19 | Passcode brute force / child escalation (child pulls expose parent device IDs via `updatedBy`) | Per-device and per-source failed-attempt lockout (429) on `/session` and `/enroll`, checked before the passcode compare; 12-char minimum passcode | `server-auth.test.mjs` (lockout) |
 | T18 | Unbounded in-memory enrollment-code growth | Expired codes pruned; used-but-unexpired codes bounded by TTL; codes hashed | `server/travel/auth.mjs`, `server-auth.test.mjs` |
 | T20 | A cached notice is mistaken for a live/delivered message | `announcement` carries no recipient/reply/read/delivery field; the UI says "saved notice", "one-way" and "cannot confirm delivery"; offline mode says it shows the last saved notices | `ws5-packing/packing-core.test.mjs`, `ws5-packing/packing-app.test.mjs` |
-| T21 | A child renames or re-assigns a packing item to bypass their role | Child push is accepted only when it is their own/assigned item and label, trip, category and assignment are byte-for-byte unchanged; server re-stamps authorship before the check | `ws5-packing/packing-core.test.mjs`, `ws5-packing/packing-sync.test.mjs`, `ws5-packing/packing-app.test.mjs` |
+| T21 | A child renames, re-assigns or re-types a packing item to bypass their role | Child push is accepted only when it is their own/assigned item, the record type is unchanged, and label, trip, category and assignment are byte-for-byte unchanged; server re-stamps authorship before the check. A refused copy is replaced on the device by the hub's | `ws5-packing/packing-core.test.mjs`, `ws5-packing/packing-sync.test.mjs`, `ws5-packing/packing-app.test.mjs`, `ws5-packing/packing-review-fixes.test.mjs` |
 
 ## Residual risks (accepted, documented)
 

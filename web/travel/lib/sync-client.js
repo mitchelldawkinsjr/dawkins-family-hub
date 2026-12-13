@@ -109,9 +109,11 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
       // and rejections (role_forbidden, record_too_large, family_record_cap,
       // schema_version_ahead, ...) are permanent for this build: drop the
       // entry and surface the reason.
-      results.forEach((result) => {
+      results.forEach((result, index) => {
         if (!result || (result.status !== "applied" && result.status !== "superseded")) {
           rejected.push(result || { status: "rejected", reason: "invalid_record" });
+          // Keyed by the id we sent, not the one echoed back.
+          store.revert(batch[index].record.id, result && result.record);
         }
       });
       for (let index = results.length - 1; index >= 0; index--) store.outboxRemoveAt(index);
@@ -191,6 +193,14 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
     return { ok: true, code: r.json.code, expiresAt: r.json.expiresAt };
   }
 
+  // Parent-only: enrolled phones (id, name, role) for the packing assignee picker.
+  async function listDevices() {
+    if (!session) return { ok: false, reason: "needs_session" };
+    const r = await api("/api/travel/devices", { token: session.token });
+    if (!r.ok || !r.json || !Array.isArray(r.json.devices)) return { ok: false, reason: (r.json && r.json.error) || "list_failed" };
+    return { ok: true, devices: r.json.devices };
+  }
+
   async function revokeDevice(deviceId) {
     if (!session) return { ok: false, reason: "needs_session" };
     const r = await api("/api/travel/devices/revoke", { method: "POST", body: { deviceId }, token: session.token });
@@ -200,6 +210,7 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
   return {
     enrollDevice,
     mintEnrollCode,
+    listDevices,
     revokeDevice,
     authenticate,
     syncOnce,

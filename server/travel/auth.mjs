@@ -180,6 +180,9 @@ export function createAuth({
     revokeDevice,
     exportState,
     restoreState,
+    // Names and roles only — never hashes, codes or enrollment timestamps.
+    listDevices: () =>
+      [...devices.values()].filter((d) => !d.revoked).map((d) => ({ deviceId: d.id, name: d.name, role: d.role })),
     deviceCount: () => devices.size,
     hasDevice: (id) => devices.has(id),
   };

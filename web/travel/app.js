@@ -150,6 +150,10 @@ export function boot() {
   let editing = null;
   // A one-sentence reason for "stormy" seas; null when nothing is wrong.
   let problem = null;
+  // Enrolled phones (deviceId -> name), fetched by parents on sync. Memory only.
+  // shortcut: not cached offline, so after a cold start a parent sees only
+  // phones that have written records until the next online sync.
+  const knownDevices = new Map();
 
   // Ids whose sensitive value the user explicitly revealed. Memory only: a
   // relaunch, sign-out or sync never makes a reference visible by default.
@@ -1214,6 +1218,13 @@ export function boot() {
     try {
       const result = await sync.syncOnce();
       if (result && result.ok) store.setLastSyncedAt(Date.now());
+      if (result && result.ok && sync.sessionRole() === "parent") {
+        const listed = await sync.listDevices().catch(() => ({ ok: false })); // a lost link here is not a sync failure
+        if (listed.ok) {
+          knownDevices.clear();
+          for (const d of listed.devices) if (d && typeof d.deviceId === "string") knownDevices.set(d.deviceId, String(d.name || ""));
+        }
+      }
       reportSyncResult(result);
       return result;
     } catch (err) {
@@ -1938,6 +1949,7 @@ export function boot() {
     for (const type of ["check-in", "journal-entry", "packing-item"]) {
       for (const record of store.listRecords(type)) ids.add(record.updatedBy);
     }
+    for (const id of knownDevices.keys()) ids.add(id);
     return [...ids].sort();
   }
 
@@ -1953,7 +1965,7 @@ export function boot() {
         if (record.updatedBy === deviceId && record.fields.who && (!best || record.fields.at > best.fields.at)) best = record;
       }
     }
-    return best ? best.fields.who : "Family phone";
+    return best ? best.fields.who : knownDevices.get(deviceId) || "Family phone";
   }
 
   function ago(ms) {

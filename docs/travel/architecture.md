@@ -164,6 +164,9 @@ Endpoints (all JSON, `Cache-Control: no-store`):
 | `POST` | `/api/travel/session` | device id + passcode + exact Origin | Mint a session |
 | `POST` | `/api/travel/devices/enroll-codes` | parent bearer + exact Origin | Mint a one-time code |
 | `POST` | `/api/travel/devices/revoke` | parent bearer + exact Origin | Revoke a device |
+| `GET` | `/api/travel/devices` | parent bearer | Non-revoked devices as `{ deviceId, name, role }` only, for the packing assignee picker |
+
+A rejected push result carries the hub's current copy (`record`, redacted for the pushing role) or none; the device overwrites its refused local copy with it, or drops it, so it converges on the hub.
 | `GET` | `/api/travel/sync/pull?cursor=N&limit=M` | bearer (any role) | Snapshot/delta pull |
 | `POST` | `/api/travel/sync/push` | bearer (any role) + exact Origin | Batch push |
 

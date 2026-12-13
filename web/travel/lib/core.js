@@ -1159,6 +1159,9 @@ export function authorizeMutation(record, role, existing) {
   if (role === "parent") return { ok: true };
   if (role !== "child") return { ok: false, reason: "role_forbidden" };
   if (record.deleted) return { ok: false, reason: "role_forbidden" }; // children cannot tombstone
+  // A child never changes what kind of record an id is (threat T21): otherwise
+  // ticking a parent's item would let them overwrite it with their own type.
+  if (existing && existing.type !== record.type) return { ok: false, reason: "role_forbidden" };
   if (record.type === "packing-item") {
     // A child may add their own packing item and may tick the completion box
     // on an item they authored or that a parent assigned to them. Everything
