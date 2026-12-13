@@ -117,3 +117,23 @@ test("the hub's fonts are bundled, not fetched", async () => {
   assert.doesNotMatch(css, /https?:\/\/|@import/);
   for (const font of ["Boogaloo", "Capriola"]) await readFile(new URL(`../web/hub/fonts/${font}.woff2`, import.meta.url));
 });
+
+test("the hub can be added to a home screen: manifest, icons at their real sizes, iOS tags, no service worker", async () => {
+  const hub = new URL("../web/hub/", import.meta.url);
+  const manifest = JSON.parse(await readFile(new URL("manifest.webmanifest", hub), "utf8"));
+  assert.equal(manifest.start_url, "/hub/");
+  assert.equal(manifest.scope, "/hub/");
+  assert.equal(manifest.display, "standalone");
+  assert.ok(manifest.short_name.length <= 12, "short name fits under an icon");
+  const pngSize = (buf) => [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+  for (const icon of manifest.icons) {
+    const [w, h] = pngSize(await readFile(new URL(icon.src, hub)));
+    assert.equal(`${w}x${h}`, icon.sizes, icon.src);
+  }
+  assert.ok(manifest.icons.some((i) => i.purpose === "maskable"));
+  const html = await readFile(new URL("index.html", hub), "utf8");
+  for (const tag of ['rel="manifest" href="manifest.webmanifest"', 'rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"', 'name="apple-mobile-web-app-capable" content="yes"']) assert.ok(html.includes(tag), tag);
+  assert.deepEqual(pngSize(await readFile(new URL("icons/apple-touch-icon.png", hub))), [180, 180]);
+  const js = await readFile(new URL("hub.js", hub), "utf8");
+  assert.doesNotMatch(js, /serviceWorker/, "the router serves plain http, where a service worker cannot register");
+});
