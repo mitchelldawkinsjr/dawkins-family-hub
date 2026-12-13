@@ -156,6 +156,31 @@ and role matrix are in
 node tests/ws5-packing/demo.mjs
 ```
 
+### Travel M3 — release acceptance
+
+WS7 is the travel companion's release gate (the router's M3 release is WS6
+above). It adds no feature, route, bind or configuration value. It proves the
+travel M1 and M2 streams ship as one offline-first release:
+
+- `web/travel-release.mjs` hashes the exact served PWA plus the runtime service,
+  derives a deterministic release id, checks the service-worker precache against
+  the service allowlist, and fails closed on a missing file, hash drift or
+  secret material;
+- `server/travel/preflight.mjs` stays the read-only origin check;
+- `tests/ws7-release/demo.mjs --check` starts the real service on loopback,
+  pushes one dataset across itinerary, wallet, safety, packing and connectivity,
+  proves child redaction/refusals/revocation, then drives the real app through an
+  online render and an offline cold start.
+
+```sh
+node web/travel-release.mjs --check
+node tests/ws7-release/demo.mjs --check
+```
+
+CI runs the release demo after `npm test` and `npm run build`. See
+[docs/travel/release-acceptance.md](docs/travel/release-acceptance.md) for the
+acceptance matrix, trust boundaries and the owner-gated hardware checklist.
+
 ## Quick start
 
 ```sh
