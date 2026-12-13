@@ -8,7 +8,7 @@
 // a browser; browsers ignore attempts to set Origin (it is a forbidden
 // header name) and send the correct value automatically.
 
-import { LIMITS } from "./core.js";
+import { LIMITS, SENSITIVE_FIELDS } from "./core.js";
 
 export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = null }) {
   if (typeof fetchImpl !== "function") throw new Error("createSyncClient requires fetchImpl");
@@ -58,6 +58,12 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
     return { ok: true, deviceId: r.json.deviceId, familyId: r.json.familyId };
   }
 
+  function hasRedactedCopies() {
+    return Object.entries(SENSITIVE_FIELDS).some(([type, keys]) =>
+      store.listRecords(type).some((record) => keys.some((key) => !(key in record.fields)))
+    );
+  }
+
   async function authenticate({ passcode }) {
     const deviceId = store.getDeviceId();
     if (!deviceId) return { ok: false, reason: "device_not_enrolled" };
@@ -67,6 +73,9 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
     });
     if (!r.ok) return { ok: false, reason: r.json && r.json.error ? r.json.error : "invalid_passcode" };
     session = { token: r.json.sessionToken, role: r.json.role, expiresAt: r.json.expiresAt };
+    // A wallet record missing a sensitive key may be a redacted copy from an
+    // earlier anonymous/child pull: a parent re-snapshots so it gets replaced.
+    if (session.role === "parent" && hasRedactedCopies()) store.setCursor(0);
     return { ok: true, role: session.role };
   }
 

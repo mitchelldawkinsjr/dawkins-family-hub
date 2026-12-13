@@ -32,6 +32,7 @@ import {
   isValidCalendarDate,
   isValidTimeZone,
   newRecord,
+  omitUnknownSensitive,
 } from "./lib/core.js";
 import { createLocalStore, OutboxFullError, StorageFullError } from "./lib/store.js";
 import { createSyncClient } from "./lib/sync-client.js";
@@ -696,7 +697,7 @@ export function boot() {
     return newRecord({
       type,
       id: existing ? existing.id : crypto.randomUUID(),
-      fields,
+      fields: omitUnknownSensitive(type, fields, existing),
       version: (existing ? existing.version : 0) + 1,
       updatedAt: Date.now(),
       updatedBy: store.getDeviceId(),

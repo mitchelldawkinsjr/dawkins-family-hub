@@ -74,6 +74,17 @@ export const SENSITIVE_FIELDS = Object.freeze({
   "travel-document": Object.freeze(["number"]),
 });
 
+// An edit of a copy pulled without its sensitive keys (child/anonymous view)
+// leaves a blank input absent instead of "", so the server keeps its value.
+export function omitUnknownSensitive(type, fields, existing) {
+  if (!existing || !existing.fields) return fields;
+  const out = { ...fields };
+  for (const key of SENSITIVE_FIELDS[type] || []) {
+    if (!(key in existing.fields) && !out[key]) delete out[key];
+  }
+  return out;
+}
+
 export function isValidId(id) {
   return typeof id === "string" && ID_RE.test(id);
 }

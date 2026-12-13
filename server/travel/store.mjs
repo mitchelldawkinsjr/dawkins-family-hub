@@ -29,6 +29,21 @@ export function redactForRole(record, role) {
   return { ...record, fields };
 }
 
+// An edit made from a redacted copy omits the sensitive key entirely (an
+// explicit "" still clears it): carry the stored value over instead of erasing it.
+function keepOmittedSensitive(existing, record) {
+  const keys = SENSITIVE_FIELDS[record.type];
+  if (!keys || record.deleted || existing.deleted || existing.type !== record.type || !existing.fields) return record;
+  let fields = null;
+  for (const key of keys) {
+    if (!(key in record.fields) && typeof existing.fields[key] === "string") {
+      fields = fields ?? { ...record.fields };
+      fields[key] = existing.fields[key];
+    }
+  }
+  return fields ? { ...record, fields } : record;
+}
+
 export function createFamilyStore({ familyId, limits = LIMITS }) {
   const records = new Map(); // recordId -> envelope
   const changelog = []; // [{ seq, record }]
@@ -169,11 +184,12 @@ export function createFamilyStore({ familyId, limits = LIMITS }) {
           results.push({ id: recordId, status: idempotent ? "applied" : "superseded", record: existing });
           continue;
         }
-        records.set(record.id, winner);
+        const stored = existing ? keepOmittedSensitive(existing, winner) : winner;
+        records.set(record.id, stored);
         seq += 1;
-        changelog.push({ seq, record: winner });
+        changelog.push({ seq, record: stored });
         while (changelog.length > limits.maxChangelogEntries) changelog.shift(); // evict oldest
-        results.push({ id: recordId, status: "applied", record: winner });
+        results.push({ id: recordId, status: "applied", record: stored });
       } catch (err) {
         results.push({
           id: recordId,
