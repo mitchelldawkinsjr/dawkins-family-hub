@@ -60,6 +60,8 @@ function formatSyncedAt(timestamp) {
 }
 
 export function boot() {
+  let viewing = false; // showing the family read-only without joining
+  let wantsJoin = false;
   const el = (id) => (typeof document !== "undefined" && document.getElementById ? document.getElementById(id) : null);
   const val = (id) => {
     const node = el(id);
@@ -369,10 +371,10 @@ export function boot() {
   function render() {
     const deviceId = store.getDeviceId();
     const canEdit = sync.sessionRole() === "parent";
-    setHidden("enroll-section", Boolean(deviceId));
+    setHidden("enroll-section", Boolean(deviceId) || (viewing && !wantsJoin));
     setHidden("passcode-section", !deviceId || sync.hasSession());
-    setHidden("views", !deviceId);
-    setHidden("tabbar", !deviceId);
+    setHidden("views", !deviceId && !viewing);
+    setHidden("tabbar", !deviceId && !viewing);
     setHidden("open-cabin", !canEdit);
     setHidden("trip-form", !canEdit);
     setHidden("itinerary-forms", !deviceId || !canEdit);
@@ -482,6 +484,15 @@ export function boot() {
 
   // Save locally (cache + offline outbox), then sync if we have a session.
   async function saveOfflineFirst(record, noteId) {
+    if (!store.getDeviceId()) {
+      // Viewing without joining: show the join form instead of saving.
+      wantsJoin = true;
+      render();
+      showToast("Join with a code from a parent to add your own.");
+      const form = el("enroll-section");
+      if (form && typeof form.scrollIntoView === "function") form.scrollIntoView({ behavior: "smooth" });
+      return false;
+    }
     try {
       store.upsert(record);
       store.enqueue(record);
@@ -804,6 +815,52 @@ export function boot() {
     "Deck 6 · Promenade dining & shops",
     "Deck 5 · Lobby",
   ];
+  // What is where, from published MSC Grandiosa deck plans (sources disagree on a few spots).
+  // Keyed by the SHIP_PLACES labels, which are stored in check-ins and must not change.
+  const DECK_INFO = {
+    "Deck 19 · Waterslides": {
+      blurb: "Top deck: slides, sun and the rope bridge.",
+      venues: [["Wild Forest Aquapark", "Waterslides and splash zone"], ["Himalayan Bridge", "Rope walk high over the ship"], ["Top 19 Solarium", "Adults-only sun deck"], ["Yacht Club sundeck & pool", "Yacht Club guests only"]],
+      tags: "water slide aquapark splash rope bridge sun solarium",
+    },
+    "Deck 18 · Kids' & teens' clubs": {
+      blurb: "Kids' and teens' clubs, plus the Sky Lounge.",
+      venues: [["Doremiland", "Kids' play area"], ["Baby Club Chicco & Mini Club Lego", "Little ones"], ["Young Club & Teen Club", "Older kids and teens"], ["Sky Lounge", "Bar with a view"], ["Yacht Club Restaurant", "Yacht Club guests only"]],
+      tags: "kids club teens lego baby play lounge bar",
+    },
+    "Deck 16 · Sports": {
+      blurb: "Games, sports and the gym.",
+      venues: [["Sportplex", "Basketball, soccer and more"], ["Bowling & Sports Bar", "Bowling lanes"], ["F1 simulator, XD cinema & VR maze", "Arcade games"], ["Horizon Pool & Amphitheatre", "Pool with a stage"], ["MSC Gym", "Fitness"]],
+      tags: "sports basketball soccer bowling arcade games f1 racing vr cinema gym pool",
+    },
+    "Deck 15 · Lido & pools": {
+      blurb: "Pools and the buffet.",
+      venues: [["Marketplace Buffet", "Breakfast, lunch, snacks"], ["Atmosphere Pool", "Main pool, mid-ship"], ["Pool bars & loungers", "Drinks by the water"]],
+      tags: "pool swim buffet food lunch breakfast snack lido",
+    },
+    "Home base · our cabin": {
+      blurb: "Our cabin and the travel router.",
+      venues: [["Our cabin", "Meet-up spot when in doubt"], ["Beryl travel router", "Family Wi-Fi, this hub and the Cinema"]],
+      tags: "cabin room home wifi router movie cinema",
+    },
+    "Deck 7 · Promenade, casino, spa & Carousel Lounge": {
+      blurb: "Upper promenade, shows, spa and specialty dining.",
+      venues: [["Galleria Grandiosa (upper level)", "Promenade under the LED sky"], ["Carousel Lounge", "Evening shows"], ["Le Grand Casino", "Adults"], ["Butcher's Cut, Kaito Teppanyaki & Sushi", "Specialty restaurants"], ["MSC Aurea Spa", "Spa and treatments"], ["Champagne Bar & TV Studio Bar", "Bars"]],
+      tags: "promenade show casino spa steak sushi teppanyaki bar galleria",
+    },
+    "Deck 6 · Promenade dining & shops": {
+      blurb: "Shops, sweets and the main restaurants.",
+      venues: [["Galleria Grandiosa shops", "Promenade shopping"], ["Jean-Philippe Crêpes & Gelato", "Ice cream and crêpes"], ["Jean-Philippe Chocolat & Café", "Coffee and chocolate"], ["La Perla Grigia & La Loggia", "Main dining rooms"], ["Broadway Theatre (upper level)", "Main shows"], ["L'Atelier Bistrot & Edge Cocktail Bar", "Bars"], ["Photo shop", "Ship photos"]],
+      tags: "gelato ice cream crepes coffee chocolate shops shopping dinner restaurant theatre theater show photo",
+    },
+    "Deck 5 · Lobby": {
+      blurb: "Lobby, guest services and the way ashore.",
+      venues: [["Infinity Atrium & Bar", "Three-deck lobby"], ["Reception", "Guest services, 24 hours"], ["Broadway Theatre (lower level)", "Main shows"], ["Purple Crab restaurant", "Breakfast, lunch, dinner"], ["MSC Excursions desk", "Shore trips"], ["Gangway", "Getting off in port"]],
+      tags: "lobby reception help guest services theatre theater show excursions gangway port restaurant",
+    },
+  };
+  let deckTarget = null;
+  let trailPerson = null;
   const SHORE_PLACES = ["Port gate", "Beach", "Town", "Excursion", "Back on board"];
   const FADE_AFTER_MS = 3 * 60 * 60 * 1000;
   const PERSON_COLORS = 6;
@@ -921,14 +978,174 @@ export function boot() {
     const button = document.createElement("button");
     button.setAttribute("type", "button");
     button.className = label.startsWith("Home base") ? "deck home-base" : "deck";
-    addText(button, "span", label, "deck-name");
+    button.dataset.place = label;
+    const here = latest.filter((record) => record.fields.place === label);
+    const head = document.createElement("span");
+    head.className = "deck-head";
+    addText(head, "span", label, "deck-name");
+    if (label.startsWith("Home base")) addText(head, "span", "📶 Wi-Fi zone", "tag");
+    if (here.length > 0) addText(head, "span", `${here.length} here`, "tag");
+    button.appendChild(head);
     const pins = document.createElement("span");
     pins.className = "pins";
-    for (const record of latest) if (record.fields.place === label) pins.appendChild(makePin(record, everyone));
-    if (pins.children.length === 0) addText(pins, "span", "Tap to pin", "tap");
+    for (const record of here) pins.appendChild(makePin(record, everyone));
+    if (pins.children.length === 0) addText(pins, "span", DECK_INFO[label] ? "What's here ›" : "Tap to pin", "tap");
     button.appendChild(pins);
-    button.addEventListener("click", () => checkIn(label));
+    button.addEventListener("click", () => (DECK_INFO[label] ? openDeck(label) : checkIn(label)));
     return button;
+  }
+
+  // Where each ship place sits on the side-view drawing (viewBox 320x150).
+  const SHIP_SPOTS = [[232, 46], [196, 46], [156, 46], [116, 46], [160, 84], [236, 63], [150, 63], [96, 63]];
+
+  function renderShipPins(latest, everyone) {
+    const layer = el("ship-pins");
+    if (!layer) return;
+    layer.replaceChildren();
+    const used = new Map();
+    for (const record of latest) {
+      const index = SHIP_PLACES.indexOf(record.fields.place);
+      if (index < 0) continue;
+      const n = used.get(index) || 0;
+      used.set(index, n + 1);
+      const [x, y] = SHIP_SPOTS[index];
+      const NS = "http://www.w3.org/2000/svg";
+      const pin = document.createElementNS(NS, "circle");
+      const old = Date.now() - record.fields.at > FADE_AFTER_MS;
+      pin.setAttribute("class", `ship-pin ${personClass(record.updatedBy, everyone)}${old ? " old" : ""}`);
+      pin.setAttribute("cx", String(x + [0, 12, -12, 24, -24, 36][n % 6])); // spread people on the same deck
+      pin.setAttribute("cy", String(y));
+      pin.setAttribute("r", "6");
+      const title = document.createElementNS(NS, "title");
+      title.textContent = `${nameFor(record.updatedBy)} · ${record.fields.place}`;
+      pin.appendChild(title);
+      layer.appendChild(pin);
+    }
+  }
+
+  function renderShipStatus(trip, port, latest, everyone) {
+    const today = localIsoDate(Date.now());
+    const n = dayNumber(trip, today);
+    const shipName = (trip && trip.fields.title) || "Our ship";
+    setText("ship-day", n ? `${shipName} · Day ${n}` : shipName);
+    const day = trip ? store.listRecords("itinerary-day", { tripId: trip.id }).find((d) => d.fields.date === today) : null;
+    const where = port && !/sea/i.test(port) ? `In port: ${port}` : port || "At sea";
+    setText("ship-where", day && day.fields.notes ? `${where} · ${day.fields.notes}` : where);
+    const fresh = latest.filter((record) => Date.now() - record.fields.at <= FADE_AFTER_MS).length;
+    setText("ship-count", `${fresh}/${everyone.length}`);
+  }
+
+
+  function openDeck(label) {
+    const info = DECK_INFO[label];
+    deckTarget = label;
+    setText("deck-title", label);
+    setText("deck-blurb", info.blurb);
+    const list = el("deck-venues");
+    if (list) {
+      list.replaceChildren();
+      for (const [name, note] of info.venues) {
+        const li = document.createElement("li");
+        addText(li, "strong", name);
+        addText(li, "small", note);
+        list.appendChild(li);
+      }
+    }
+    const everyone = people();
+    const here = latestCheckIns().filter((record) => record.fields.place === label);
+    setText("deck-people-label", here.length ? "Here now:" : "Nobody's pinned here right now.");
+    const box = el("deck-people");
+    if (box) {
+      box.replaceChildren();
+      for (const record of here) box.appendChild(makePin(record, everyone));
+    }
+    openSheet("deck-sheet");
+  }
+
+  function findOnShip(query) {
+    const box = el("find-results");
+    if (!box) return;
+    box.replaceChildren();
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return;
+    for (const [label, info] of Object.entries(DECK_INFO)) {
+      const venue = info.venues.find(([name, note]) => `${name} ${note}`.toLowerCase().includes(q));
+      if (!venue && !info.tags.includes(q) && !label.toLowerCase().includes(q)) continue;
+      const button = document.createElement("button");
+      button.setAttribute("type", "button");
+      addText(button, "strong", venue ? venue[0] : label.split(" · ")[1] || label);
+      button.appendChild(document.createTextNode(` → ${label.split(" · ")[0]}`));
+      button.addEventListener("click", () => openDeck(label));
+      box.appendChild(button);
+    }
+    if (box.children.length === 0) addText(box, "p", 'Not found. Try "pool", "food" or "show".', "tap");
+  }
+
+  function todaysSteps(deviceId) {
+    const today = localIsoDate(Date.now());
+    return store
+      .listRecords("check-in")
+      .filter((record) => record.updatedBy === deviceId && localIsoDate(record.fields.at) === today)
+      .sort((a, b) => a.fields.at - b.fields.at);
+  }
+
+  function openTrail(deviceId) {
+    trailPerson = deviceId;
+    const steps = todaysSteps(deviceId);
+    setText("trail-title", `👣 ${nameFor(deviceId)}'s footsteps`);
+    setText(
+      "trail-sub",
+      steps.length ? `${steps.length} stop${steps.length > 1 ? "s" : ""} today. The dotted line on the ship shows the route.` : "No footsteps yet today."
+    );
+    const list = el("trail-list");
+    if (list) {
+      list.replaceChildren();
+      steps.forEach((record, index) => {
+        if (index > 0) addText(list, "li", "👣 👣 👣", "step");
+        const li = document.createElement("li");
+        addText(li, "time", clockTime(record.fields.at));
+        addText(li, "span", record.fields.place);
+        list.appendChild(li);
+      });
+    }
+    render();
+    openSheet("trail-sheet");
+  }
+
+  function renderTrail() {
+    const layer = el("ship-trail");
+    if (!layer) return;
+    layer.replaceChildren();
+    if (!trailPerson) return;
+    const points = todaysSteps(trailPerson)
+      .map((record) => SHIP_SPOTS[SHIP_PLACES.indexOf(record.fields.place)])
+      .filter(Boolean);
+    if (points.length < 2) return;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    line.setAttribute("class", "trail-line");
+    line.setAttribute("points", points.map(([x, y]) => `${x},${y}`).join(" "));
+    layer.appendChild(line);
+  }
+
+  function renderRoster(latest, everyone) {
+    const box = el("roster");
+    if (!box) return;
+    box.replaceChildren();
+    for (const id of everyone) {
+      const record = latest.find((r) => r.updatedBy === id);
+      const chip = document.createElement("button");
+      chip.setAttribute("type", "button");
+      const old = !record || Date.now() - record.fields.at > FADE_AFTER_MS;
+      chip.className = `who ${personClass(id, everyone)}${old ? " old" : ""}`;
+      const name = nameFor(id);
+      addText(chip, "span", name.slice(0, 1).toUpperCase(), `avatar ${personClass(id, everyone)}`);
+      const text = document.createElement("span");
+      addText(text, "strong", name);
+      addText(text, "small", record ? `${record.fields.place} · ${ago(record.fields.at)}` : "No pin yet");
+      chip.appendChild(text);
+      chip.addEventListener("click", () => openTrail(id));
+      box.appendChild(chip);
+    }
   }
 
   function renderMap(trip, everyone) {
@@ -945,6 +1162,10 @@ export function boot() {
       shoreBtn.textContent = port && !/sea/i.test(port) ? `Ashore · ${port}` : "Ashore";
     }
     setText("port-name", port && !/sea/i.test(port) ? `In port: ${port}` : "In port");
+    renderShipStatus(trip, port, latest, everyone);
+    renderRoster(latest, everyone);
+    renderShipPins(latest, everyone);
+    renderTrail();
     for (const [id, places] of [
       ["ship-decks", SHIP_PLACES],
       ["shore-places", SHORE_PLACES],
@@ -1069,7 +1290,7 @@ export function boot() {
     const enrolled = Boolean(store.getDeviceId());
     let level = "calm";
     let text;
-    if (!enrolled) text = "Not set up yet. Enter this phone's one-time code.";
+    if (!enrolled) text = viewing ? "Viewing the family. Join with a code to add your pin." : "Not set up yet. Enter this phone's one-time code.";
     else if (problem) {
       level = "stormy";
       text = problem;
@@ -1196,8 +1417,13 @@ export function boot() {
     }
     const record = buildRecord("check-in", { tripId: trip.id, place, who: myName(), at: Date.now() }, null);
     await saveOfflineFirst(record, "checkin-note");
-    if (store.getRecord(record.id)) finishJob(`📍 Pinned: ${place}`);
+    if (store.getDeviceId() && store.getRecord(record.id)) finishJob(`📍 Pinned: ${place}`);
   }
+
+  on("deck-go", "click", () => {
+    if (deckTarget) checkIn(deckTarget);
+  });
+  on("ship-find", "input", (event) => findOnShip(event.target.value));
 
   async function removeDevice(deviceId) {
     const name = nameFor(deviceId);
@@ -1308,6 +1534,18 @@ export function boot() {
       render();
     });
   }
+
+  // Open viewing: a phone that has not joined still sees the family if the hub allows it.
+  async function refreshView() {
+    if (store.getDeviceId()) return;
+    const result = await sync.viewOnce();
+    if (result.ok) {
+      viewing = true;
+      render();
+    }
+  }
+  refreshView();
+  if (typeof window.addEventListener === "function") setInterval(refreshView, 30000); // real browsers only, not the test DOM
 
   render();
 }

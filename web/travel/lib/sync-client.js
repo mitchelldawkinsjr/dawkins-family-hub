@@ -113,7 +113,7 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
   async function pullOnce() {
     const cursor = store.getCursor();
     const limit = LIMITS.maxPullPage;
-    const r = await api(`/api/travel/sync/pull?cursor=${cursor}&limit=${limit}`, { token: session.token });
+    const r = await api(`/api/travel/sync/pull?cursor=${cursor}&limit=${limit}`, { token: session ? session.token : undefined });
     if (r.status === 401) {
       session = null;
       return { ok: false, reason: "session_expired" };
@@ -159,6 +159,19 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
     }
   }
 
+  // Read-only refresh for a phone that has not joined; works only where the hub allows open viewing.
+  async function viewOnce() {
+    try {
+      for (;;) {
+        const pull = await pullOnce();
+        if (!pull.ok || !pull.truncated) return pull;
+      }
+    } catch (err) {
+      if (isNetworkError(err)) return { ok: false, offline: true, reason: "offline" };
+      throw err;
+    }
+  }
+
   // Parent-only device management (Captain's cabin). The server enforces the role.
   async function mintEnrollCode(role) {
     if (!session) return { ok: false, reason: "needs_session" };
@@ -181,6 +194,7 @@ export function createSyncClient({ store, fetchImpl, baseUrl, requestPasscode = 
     revokeDevice,
     authenticate,
     syncOnce,
+    viewOnce,
     hasSession: () => session !== null,
     sessionRole: () => (session ? session.role : null),
     clearSession() {

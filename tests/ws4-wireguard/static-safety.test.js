@@ -94,7 +94,7 @@ test("index.html carries the WS4 cards without remote assets", async () => {
   const scripts = html.match(/<script\b[^>]*>/g) ?? [];
   assert.equal(scripts.length, 1, "expected exactly one script tag");
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "no inline event handlers");
-  assert.doesNotMatch(html, /https?:\/\//i);
+  assert.doesNotMatch(html.replace('<a class="button" href="http://192.168.8.1/cinema/index.html">', ""), /https?:\/\//i); // allows only the LAN Cinema link
 });
 
 test("styles keep the WS4 cards responsive without remote assets", async () => {

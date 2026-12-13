@@ -150,6 +150,9 @@ export function validateConfig(raw) {
     parentPasscode,
     kidPasscode,
     bootstrapEnrollCode: cfg.bootstrapEnrollCode,
+    // Off by default. When true, anyone who can reach the service may READ the family feed without joining;
+    // writes still need a joined device. Only safe where network access is itself the gate (the router's Wi-Fi).
+    openRead: cfg.openRead === true,
     limits: validateLimits(cfg.limits),
     schemaVersion: SCHEMA_VERSION,
     sessionTtlMs: Number.isInteger(cfg.sessionTtlMs) && cfg.sessionTtlMs > 0 ? cfg.sessionTtlMs : 12 * 60 * 60 * 1000,
