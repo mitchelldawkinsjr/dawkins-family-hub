@@ -60,9 +60,16 @@ export const minutesOf = (hhmm) => {
   const [h, m] = String(hhmm).split(":").map(Number);
   return h * 60 + m;
 };
+// "16:00" -> "4:00 PM", for the family; trip.js keeps 24-hour times.
+export const clock = (hhmm) => {
+  const [h, m] = String(hhmm).split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+export const NO_ALL_ABOARD = "All aboard: check the ship's daily program";
 export const formatLeft = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes} min`);
 
 // What matters today: the day, minutes to all aboard and its status, the next event, or the next trip day.
+// status: ok / soon / late (all-aboard time known), port (ship leaves today, all-aboard not known yet), sea.
 export function todayPlan(trip, now = Date.now()) {
   const today = isoDay(now);
   const day = trip.days.find((d) => d.date === today) || null;
@@ -71,13 +78,79 @@ export function todayPlan(trip, now = Date.now()) {
   const d = new Date(now);
   const nowMin = d.getHours() * 60 + d.getMinutes();
   const left = day.allAboard ? minutesOf(day.allAboard) - nowMin : null;
-  const status = left === null ? "sea" : left < 0 ? "late" : left <= 60 ? "soon" : "ok";
+  const status = left === null ? (day.depart ? "port" : "sea") : left < 0 ? "late" : left <= 60 ? "soon" : "ok";
   const nextEvent = (day.events || []).find(([time]) => minutesOf(time) >= nowMin) || null;
   return { day, upcoming, left, status, nextEvent };
 }
 
+// Header line: "MSC Grandiosa · Day 3", or a countdown before the trip.
+export function tripDayLabel(trip, now = Date.now()) {
+  const today = isoDay(now);
+  const index = trip.days.findIndex((d) => d.date === today);
+  if (index >= 0) return `${trip.ship} · Day ${index + 1}`;
+  const first = trip.days[0];
+  if (first && first.date > today) {
+    const n = Math.round((Date.parse(`${first.date}T12:00`) - Date.parse(`${today}T12:00`)) / 86400000);
+    return `${trip.ship} · ${n} day${n === 1 ? "" : "s"} to go`;
+  }
+  return trip.ship;
+}
+
+// "Nassau, Bahamas" -> "Nassau"; sea days and the home port give null.
+export function portName(day) {
+  if (!day || /^at sea/i.test(day.title)) return null;
+  return day.title.split(/[,·]/)[0].trim();
+}
+
+// The Postcards feed: stories and footsteps together, grouped by day, newest day and newest item first.
+export function postcardDays(stories, steps, trip) {
+  const items = [
+    ...stories.map((s) => ({ kind: "story", at: s.at, title: s.title, text: s.text })),
+    ...steps.map((s) => ({ kind: "step", at: s.at, title: `Headed to ${s.place}` })),
+  ].sort((a, b) => b.at - a.at);
+  const days = [];
+  for (const item of items) {
+    const date = isoDay(item.at);
+    let day = days.at(-1);
+    if (!day || day.date !== date) {
+      const index = trip.days.findIndex((d) => d.date === date);
+      const label = index >= 0 ? `Day ${index + 1} · ${trip.days[index].title}` : new Date(`${date}T12:00`).toDateString();
+      day = { date, label, items: [] };
+      days.push(day);
+    }
+    day.items.push(item);
+  }
+  return days;
+}
+
+export const PACK_ITEMS = [
+  "Passports or IDs", "Cruise boarding passes (MSC app)", "Lanyards for the cruise cards", "Swimsuits", "Sunscreen",
+  "Hats and sunglasses", "Water shoes for Ocean Cay", "Light jacket for evenings", "Gala night outfit", "Medicines",
+  "Phone chargers", "Travel router and its cable", "Refillable water bottles", "Tablets and headphones for movie night",
+];
+
 // --- page wiring (browser only) ---------------------------------------------
 const STEPS_KEY = "dfh.hub.steps.v1";
+const STORIES_KEY = "dfh.hub.stories.v1";
+const PACK_KEY = "dfh.hub.pack.v1";
+const THEME_KEY = "dfh.hub.theme";
+
+function loadList(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+function saveList(key, list) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    /* storage full or blocked: nothing to save to */
+  }
+}
+const loadStories = () => loadList(STORIES_KEY).filter((s) => s && typeof s.title === "string" && Number.isFinite(s.at));
 
 function loadSteps() {
   try {
@@ -155,20 +228,24 @@ function boot() {
     if (!plan.day) {
       const n = plan.upcoming ? Math.round((Date.parse(`${plan.upcoming.date}T12:00`) - Date.parse(`${isoDay(Date.now())}T12:00`)) / 86400000) : null;
       $("today-title").textContent = plan.upcoming ? `Trip starts in ${n} day${n === 1 ? "" : "s"}` : "No trip days left";
-      $("today-line").textContent = plan.upcoming ? `First stop: ${plan.upcoming.title}` : "Welcome home!";
-      $("today-next").textContent = "";
+      $("today-line").textContent = plan.upcoming ? `${nice(plan.upcoming.date)}: ${plan.upcoming.title}` : "Welcome home!";
+      const first = plan.upcoming?.events?.[0];
+      $("today-next").textContent = first ? `${clock(first[0])} · ${first[1]}` : "";
       return;
     }
     $("today-title").textContent = plan.day.title;
     $("today-line").textContent =
-      plan.status === "sea" ? "Sea day: no all-aboard time." :
-      plan.status === "late" ? `⚠️ All aboard was ${plan.day.allAboard}` :
-      `⏱ All aboard ${plan.day.allAboard} · ${formatLeft(plan.left)} left`;
-    $("today-next").textContent = plan.nextEvent ? `Next: ${plan.nextEvent[0]} ${plan.nextEvent[1]}` : "";
+      plan.status === "sea" ? plan.day.note || "Sea day: no port, no all-aboard time." :
+      plan.status === "port" ? `Ship departs ${clock(plan.day.depart)} · ${NO_ALL_ABOARD}` :
+      plan.status === "late" ? `⚠️ All aboard was ${clock(plan.day.allAboard)}` :
+      `⏱ All aboard ${clock(plan.day.allAboard)} · ${formatLeft(plan.left)} left`;
+    $("today-next").textContent = plan.nextEvent ? `Next: ${clock(plan.nextEvent[0])} ${plan.nextEvent[1]}` : "";
   }
 
   function renderPlan() {
     $("sample-note").hidden = !TRIP.sample;
+    $("trip-note").textContent = [`${TRIP.ship} · ${TRIP.nights} nights`, TRIP.cabin, TRIP.dining].filter(Boolean).join(" · ");
+    $("times-note").textContent = TRIP.timesNote || "Times are ship time.";
     const box = $("plan-days");
     box.replaceChildren();
     const today = isoDay(Date.now());
@@ -176,13 +253,16 @@ function boot() {
       const card = add(box, "article", "", day.date === today ? "day now" : "day");
       add(card, "h3", `Day ${index + 1} · ${nice(day.date)}${day.date === today ? " · today" : ""}`);
       add(card, "p", day.title, "day-title");
-      if (day.allAboard) add(card, "p", `⏱ All aboard ${day.allAboard}`, "aboard");
+      if (day.allAboard) add(card, "p", `⏱ All aboard ${clock(day.allAboard)}`, "aboard");
+      else if (day.depart) add(card, "p", `⏱ ${NO_ALL_ABOARD}`, "aboard");
+      if (day.note) add(card, "p", day.note, "note small");
       const list = add(card, "ul", "", "events");
       for (const [time, what] of day.events || []) {
         const li = add(list, "li", "");
-        add(li, "time", time);
+        add(li, "time", clock(time));
         add(li, "span", what);
       }
+      if (!day.events?.length) add(card, "p", "See the ship's daily program for what's on.", "note small");
     });
   }
 
@@ -211,11 +291,71 @@ function boot() {
     }
   }
 
-  const VIEWS = ["home", "plan", "lost", "wifi", "ship", "steps"];
+  function renderHeader() {
+    $("trip-day").textContent = tripDayLabel(TRIP);
+    const port = portName(TRIP.days.find((d) => d.date === isoDay(Date.now())));
+    $("story-hint").textContent = port ? `Add a ${port} moment` : "Add a moment from today";
+  }
+
+  function renderPostcards() {
+    const box = $("postcard-days");
+    box.replaceChildren();
+    const days = postcardDays(loadStories(), loadSteps(), TRIP);
+    if (!days.length) add(box, "p", "No postcards yet. Tap \"Add story\", or drop a pin on the ship map.", "note");
+    for (const day of days) {
+      add(box, "h3", day.label, "day-head");
+      for (const item of day.items) {
+        const card = add(box, "article", "", `postcard ${item.kind}`);
+        const head = add(card, "div", "", "postcard-head");
+        add(head, "strong", `${item.kind === "story" ? "📖" : "📍"} ${item.title}`);
+        add(head, "time", time(item.at));
+        if (item.text) add(card, "p", item.text);
+      }
+    }
+  }
+
+  function renderPack() {
+    const ticked = new Set(loadList(PACK_KEY));
+    const list = $("pack-list");
+    list.replaceChildren();
+    PACK_ITEMS.forEach((item) => {
+      const li = add(list, "li", "");
+      const label = add(li, "label", "");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = ticked.has(item);
+      box.addEventListener("change", () => {
+        const now = new Set(loadList(PACK_KEY));
+        if (box.checked) now.add(item);
+        else now.delete(item);
+        saveList(PACK_KEY, [...now]);
+        renderPackHint();
+      });
+      label.append(box, ` ${item}`);
+    });
+    renderPackHint();
+  }
+  function renderPackHint() {
+    const done = PACK_ITEMS.filter((item) => loadList(PACK_KEY).includes(item)).length;
+    $("pack-hint").textContent = `${done} of ${PACK_ITEMS.length} items packed`;
+  }
+
+  function setTheme(dark) {
+    document.documentElement.classList.toggle("dark", dark);
+    $("theme-toggle").setAttribute("aria-pressed", String(dark));
+    $("theme-toggle").textContent = dark ? "☀️" : "🌙";
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#0a1f2b" : "#fff6e5";
+  }
+
+  const VIEWS = ["home", "plan", "lost", "wifi", "ship", "steps", "story", "postcards", "pack"];
+  const TAB_OF = { steps: "postcards", story: "postcards" };
   function render() {
     const view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
     for (const id of VIEWS) $(id).hidden = id !== view;
-    for (const tab of document.querySelectorAll("[data-tab]")) tab.toggleAttribute("aria-current", tab.dataset.tab === view);
+    for (const tab of document.querySelectorAll("[data-tab]")) tab.toggleAttribute("aria-current", tab.dataset.tab === (TAB_OF[view] || view));
+    renderHeader();
+    renderPostcards();
+    renderPack();
     renderToday();
     renderPlan();
     renderLost();
@@ -259,7 +399,35 @@ function boot() {
     render();
   });
 
-  window.addEventListener("hashchange", render);
+  setTheme(document.documentElement.classList.contains("dark"));
+  $("theme-toggle").addEventListener("click", () => {
+    const dark = !document.documentElement.classList.contains("dark");
+    try {
+      localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+    } catch {
+      /* not saved: still switches for now */
+    }
+    setTheme(dark);
+  });
+
+  $("story-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const title = $("story-title").value.trim();
+    if (!title) return;
+    saveList(STORIES_KEY, [...loadStories(), { title, text: $("story-text").value.trim(), at: Date.now() }].slice(-300));
+    event.target.reset();
+    location.hash = "#postcards";
+  });
+
+  $("pack-reset").addEventListener("click", () => {
+    saveList(PACK_KEY, []);
+    renderPack();
+  });
+
+  window.addEventListener("hashchange", () => {
+    render();
+    window.scrollTo(0, 0);
+  });
   render();
 }
 

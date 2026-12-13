@@ -67,3 +67,53 @@ test("trip.js is well formed and its Wi-Fi details make a QR code", () => {
   }
   assert.ok(createQrMatrix(buildWifiPayload(TRIP.wifi)).size > 20);
 });
+
+import { clock, NO_ALL_ABOARD } from "../web/hub/hub.js";
+
+test("a port day with no known all-aboard time says to check the daily program, not a made-up time", () => {
+  const trip = { days: [{ date: "2026-12-20", title: "Nassau", depart: "18:00", events: [["09:00", "Arrive"], ["18:00", "Ship departs"]] }] };
+  const plan = todayPlan(trip, new Date(2026, 11, 20, 10, 0).getTime());
+  assert.equal(plan.status, "port");
+  assert.equal(plan.left, null);
+  assert.deepEqual(plan.nextEvent, ["18:00", "Ship departs"]);
+  assert.match(NO_ALL_ABOARD, /daily program/);
+  assert.equal(clock("16:00"), "4:00 PM");
+  assert.equal(clock("07:00"), "7:00 AM");
+  assert.equal(clock("00:30"), "12:30 AM");
+  assert.equal(clock("12:00"), "12:00 PM");
+});
+
+test("trip.js holds the real Grandiosa sailing, Dec 19 to 26, with no invented all-aboard times or private details", async () => {
+  assert.equal(TRIP.sample, false);
+  assert.equal(TRIP.ship, "MSC Grandiosa");
+  assert.deepEqual(TRIP.days.map((d) => d.date), ["2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]);
+  assert.ok(TRIP.days.every((d) => !d.allAboard), "all-aboard comes from the ship's daily program");
+  assert.deepEqual(TRIP.days.filter((d) => d.depart).map((d) => d.depart), ["16:00", "18:00", "18:00", "17:00"]);
+  const text = await readFile(new URL("../web/hub/trip.js", import.meta.url), "utf8");
+  assert.doesNotMatch(text, /\$\s?\d/, "no prices");
+  assert.doesNotMatch(text, /\d{6,}/, "no booking or confirmation numbers");
+});
+
+import { postcardDays, portName, tripDayLabel, PACK_ITEMS } from "../web/hub/hub.js";
+
+test("header day label, port names and the Postcards feed", () => {
+  const at = (d, h) => new Date(2026, 11, d, h, 0).getTime();
+  assert.equal(tripDayLabel(TRIP, at(12, 9)), "MSC Grandiosa · 7 days to go");
+  assert.equal(tripDayLabel(TRIP, at(21, 9)), "MSC Grandiosa · Day 3");
+  assert.equal(portName(TRIP.days[1]), "Nassau");
+  assert.equal(portName(TRIP.days[3]), null);
+  const days = postcardDays(
+    [{ title: "Turtles", text: "We saw three", at: at(20, 11) }],
+    [{ place: "Deck 19 · Waterslides", at: at(20, 14) }, { place: "Deck 6 · Dining & shops", at: at(19, 19) }],
+    TRIP,
+  );
+  assert.deepEqual(days.map((d) => d.label), ["Day 2 · Nassau, Bahamas", "Day 1 · Port Canaveral, FL · embark"]);
+  assert.deepEqual(days[0].items.map((i) => i.title), ["Headed to Deck 19 · Waterslides", "Turtles"]);
+  assert.equal(new Set(PACK_ITEMS).size, PACK_ITEMS.length);
+});
+
+test("the hub's fonts are bundled, not fetched", async () => {
+  const css = await readFile(new URL("../web/hub/hub.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /https?:\/\/|@import/);
+  for (const font of ["Boogaloo", "Capriola"]) await readFile(new URL(`../web/hub/fonts/${font}.woff2`, import.meta.url));
+});

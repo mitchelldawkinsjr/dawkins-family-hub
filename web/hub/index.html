@@ -6,38 +6,105 @@
   <meta name="theme-color" content="#fff6e5">
   <title>Family Hub</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" href="./fonts/Boogaloo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/Capriola.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./hub.css">
+  <!-- Light cream is the default; dark only when chosen with the moon button (saved on this phone). -->
+  <script>try { if (localStorage.getItem("dfh.hub.theme") === "dark") document.documentElement.classList.add("dark"); } catch {}</script>
 </head>
 <body>
   <header class="top">
-    <div>
-      <h1>Family Hub</h1>
-      <p class="sub">MSC Grandiosa · on the travel router</p>
+    <a class="brand" href="#home">
+      <span class="badge" aria-hidden="true">D</span>
+      <span>
+        <h1>Family Hub</h1>
+        <span id="trip-day" class="sub">MSC Grandiosa</span>
+      </span>
+    </a>
+    <div class="top-actions">
+      <button id="theme-toggle" class="round" type="button" aria-label="Dark mode" aria-pressed="false">🌙</button>
+      <a class="round" href="/" aria-label="Router settings (parents)">⚓</a>
     </div>
-    <a class="chip" href="#home" aria-label="Home">🏠</a>
   </header>
 
   <main>
-    <section id="home" class="view" aria-label="Home">
+    <section id="home" class="view" aria-label="Family remote">
       <a id="today-card" class="today" href="#plan">
         <span id="today-title" class="today-title">Today</span>
         <span id="today-line" class="today-line"></span>
         <span id="today-next" class="today-next"></span>
       </a>
-      <div class="tiles">
-        <a class="tile teal" href="#ship"><span class="icon" aria-hidden="true">🧭</span><span><strong>Ship map</strong><small>What's on every deck</small></span></a>
-        <a class="tile coral" href="#steps"><span class="icon" aria-hidden="true">👣</span><span><strong>My footsteps</strong><small id="steps-hint">Where I went today</small></span></a>
-        <a class="tile" href="#lost"><span class="icon coral-soft" aria-hidden="true">🆘</span><span><strong>Lost? Do this</strong><small>Where to go, who to ask</small></span></a>
-        <a class="tile" href="#wifi"><span class="icon sky" aria-hidden="true">🔳</span><span><strong>Wi-Fi QR</strong><small>Scan to join · print for the door</small></span></a>
-        <a class="tile" href="/cinema/index.html"><span class="icon mango" aria-hidden="true">🎬</span><span><strong>Movie night</strong><small>Family Cinema on the router</small></span></a>
-        <a class="tile" href="/"><span class="icon sky" aria-hidden="true">📶</span><span><strong>Router &amp; Wi-Fi</strong><small>Parents: router settings</small></span></a>
+      <div class="remote">
+        <a class="big primary" href="#ship">
+          <span class="icon" aria-hidden="true">🧭</span>
+          <span><strong>I'm heading to…</strong><small>Drop your pin on the ship</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a>
+        <a class="big secondary" href="#story">
+          <span class="icon" aria-hidden="true">📖</span>
+          <span><strong>Today's story</strong><small id="story-hint">Add a moment from today</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a>
+        <a class="big" href="#pack">
+          <span class="icon mango" aria-hidden="true">🎒</span>
+          <span><strong>Packing list</strong><small id="pack-hint">Tick things off as you pack</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a>
+        <a class="big" href="#wifi">
+          <span class="icon sky" aria-hidden="true">🔳</span>
+          <span><strong>Join the Wi-Fi</strong><small>Show QR for the cabin router</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a>
+      </div>
+      <h2 class="section-title">More</h2>
+      <div class="more">
+        <a class="mini" href="#plan"><span aria-hidden="true">🗓️</span>Trip plan</a>
+        <a class="mini" href="#lost"><span aria-hidden="true">🆘</span>Lost? Do this</a>
+        <a class="mini" href="#steps"><span aria-hidden="true">👣</span><span>My footsteps <small id="steps-hint">Where I went today</small></span></a>
+        <a class="mini" href="/cinema/index.html"><span aria-hidden="true">🎬</span>Movie night</a>
+        <a class="mini" href="/"><span aria-hidden="true">📶</span>Router &amp; Wi-Fi</a>
       </div>
     </section>
 
     <section id="plan" class="view" aria-label="Trip plan" hidden>
+      <h2 class="page-title">Trip plan</h2>
       <p id="sample-note" class="banner" hidden>Sample plan. Parents: put the real days and times in <code>trip.js</code>.</p>
+      <p id="trip-note" class="note"></p>
       <div id="plan-days" class="days"></div>
-      <p class="note small">Times are ship time. If your phone's clock differs from the ship's, trust the ship.</p>
+      <p class="note small"><span id="times-note"></span> If your phone's clock differs from the ship's, trust the ship.</p>
+    </section>
+
+    <section id="story" class="view" aria-label="Today's story" hidden>
+      <h2 class="page-title">Today's story</h2>
+      <form id="story-form" class="card">
+        <h3>What happened today?</h3>
+        <label class="field">Title
+          <input id="story-title" name="title" maxlength="120" required autocomplete="off" placeholder="Snorkeling, a show, a new friend…">
+        </label>
+        <label class="field">Your moment
+          <textarea id="story-text" name="text" maxlength="4000" rows="5"></textarea>
+        </label>
+        <button class="btn secondary" type="submit">📮 Save to Postcards</button>
+        <p class="note small">Saved on this phone only. Nothing is sent anywhere.</p>
+      </form>
+    </section>
+
+    <section id="postcards" class="view" aria-label="Postcards" hidden>
+      <div class="page-head">
+        <h2 class="page-title">Postcards</h2>
+        <a class="pill" href="#story">✏️ Add story</a>
+      </div>
+      <div id="postcard-days" class="postcards"></div>
+      <p class="note small">Your stories and footsteps, kept on this phone only.</p>
+    </section>
+
+    <section id="pack" class="view" aria-label="Packing list" hidden>
+      <h2 class="page-title">Packing list</h2>
+      <div class="card">
+        <ul id="pack-list" class="checks"></ul>
+        <button id="pack-reset" class="btn ghost" type="button">Untick everything</button>
+        <p class="note small">Ticks are kept on this phone only.</p>
+      </div>
     </section>
 
     <section id="lost" class="view" aria-label="Lost? Do this" hidden>
@@ -71,6 +138,7 @@
     </section>
 
     <section id="ship" class="view" aria-label="Ship map" hidden>
+      <h2 class="page-title">Ship map</h2>
       <div class="card">
         <svg class="ship" viewBox="0 0 320 150" role="img" aria-label="Side view of the ship">
           <circle class="sun" cx="40" cy="28" r="14"/>
@@ -91,7 +159,7 @@
           <input id="find" type="search" autocomplete="off" placeholder="🔎 Find anything: gelato, slides, theatre…">
         </label>
         <div id="results" class="results" role="status"></div>
-        <p class="hint">Tap a deck to see what's there.</p>
+        <p class="hint">Tap a deck, then "I'm here now" to drop your pin.</p>
         <div id="decks" class="decks"></div>
       </div>
     </section>
@@ -108,10 +176,9 @@
   </main>
 
   <nav class="tabbar" aria-label="Sections">
-    <a href="#home" data-tab="home"><span aria-hidden="true">🏠</span>Home</a>
-    <a href="#plan" data-tab="plan"><span aria-hidden="true">🗓️</span>Plan</a>
+    <a href="#home" data-tab="home"><span aria-hidden="true">📡</span>Remote</a>
     <a href="#ship" data-tab="ship"><span aria-hidden="true">🚢</span>Ship map</a>
-    <a href="#steps" data-tab="steps"><span aria-hidden="true">👣</span>Footsteps</a>
+    <a href="#postcards" data-tab="postcards"><span aria-hidden="true">📮</span>Postcards</a>
   </nav>
 
   <dialog id="deck-sheet" aria-labelledby="deck-title">
