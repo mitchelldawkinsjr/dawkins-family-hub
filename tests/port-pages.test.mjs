@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { renderPortPage, weatherFor, portDays, FORECAST_DAYS } from "../scripts/build-port-pages.mjs";
+import { renderPortPage, weatherFor, portDays, FORECAST_DAYS, etTime, minutesOf } from "../scripts/build-port-pages.mjs";
 import { TRIP } from "../web/hub/trip.js";
 
 const PORT = {
@@ -58,5 +58,29 @@ test("built port pages: local assets only, flags present, no booking details", a
     assert.doesNotMatch(html, /booking (number|no\.?|ref)|reservation number|Cabin \d/i, f);
     for (const [, src] of html.matchAll(/src="(flags\/[a-z]+\.svg)"/g)) await readFile(new URL(src, dir));
     assert.match(html, /Typical weather|Weather forecast/, f);
+  }
+});
+
+test("times: Eastern, 24-hour; ports ahead of Eastern also show local time and say so", async () => {
+  assert.equal(minutesOf("7:13 AM"), 433);
+  assert.equal(minutesOf("12:05 AM"), 5);
+  assert.equal(minutesOf("12:30 PM"), 750);
+  assert.equal(minutesOf("18:10"), 1090);
+  assert.equal(etTime({}, "09:00"), "09:00 ET");
+  assert.equal(etTime({}, "5:24 PM"), "17:24 ET");
+  assert.equal(etTime({ hoursAheadOfEastern: 1 }, "08:00"), "07:00 ET (08:00 local)");
+  assert.equal(etTime({ hoursAheadOfEastern: 1 }, "00:30"), "23:30 ET (00:30 local)");
+  const dir = new URL("../web/hub/ports/", import.meta.url);
+  const pp = await readFile(new URL("puerto-plata.html", dir), "utf8");
+  assert.match(pp, /Local time in Puerto Plata is one hour ahead of Eastern/);
+  assert.match(pp, /07:00 ET \(08:00 local\) Arrive Puerto Plata/);
+  assert.match(pp, /16:00 ET \(17:00 local\) Ship departs Puerto Plata/);
+  assert.match(pp, /Sunrise 06:13 ET \(07:13 local\) · sunset 17:10 ET \(18:10 local\)/);
+  const nassau = await readFile(new URL("nassau.html", dir), "utf8");
+  assert.match(nassau, /Times are Eastern \(ET\), 24-hour/);
+  assert.match(nassau, /09:00 ET Arrive Nassau/);
+  for (const f of (await readdir(dir)).filter((n) => n.endsWith(".html"))) {
+    const html = await readFile(new URL(f, dir), "utf8");
+    assert.doesNotMatch(html.replace(/<details class="sources">[\s\S]*<\/details>/, ""), /(Sunrise|sunset|Arrive|departs)[^<]{0,20}\b\d{1,2}:\d{2} ?[AP]M/i, f);
   }
 });
