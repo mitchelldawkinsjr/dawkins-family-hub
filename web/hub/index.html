@@ -66,6 +66,7 @@
       <h2 class="section-title">More</h2>
       <div class="more">
         <a class="mini" href="#plan"><span aria-hidden="true">🗓️</span>Trip plan</a>
+        <a class="mini" href="#photos"><span aria-hidden="true">📸</span><span>Planner photos <small>Snap the ship's daily planner</small></span></a>
         <a class="mini" href="#lost"><span aria-hidden="true">🆘</span>Lost? Do this</a>
         <a class="mini" href="#steps"><span aria-hidden="true">👣</span><span>My footsteps <small id="steps-hint">Where I went today</small></span></a>
         <a class="mini" href="/cinema/index.html"><span aria-hidden="true">🎬</span>Movie night</a>
@@ -172,6 +173,22 @@
       </div>
     </section>
 
+    <section id="photos" class="view" aria-label="Planner photos" hidden>
+      <h2 class="page-title">Planner photos</h2>
+      <div class="card">
+        <h3>Snap the ship's planner</h3>
+        <label class="field">Which day?
+          <select id="photo-day"></select>
+        </label>
+        <label class="btn primary file-btn">📸 Add photo
+          <input id="photo-file" type="file" accept="image/*">
+        </label>
+        <p id="photo-status" class="note" role="status"></p>
+        <p class="note small">Saved on the router's hard drive, so everyone on the family Wi-Fi can see it. No internet needed.</p>
+      </div>
+      <div id="photo-days"></div>
+    </section>
+
     <section id="steps" class="view" aria-label="My footsteps" hidden>
       <div class="card parchment">
         <h2>👣 My footsteps today</h2>
@@ -199,5 +216,6 @@
   </dialog>
 
   <script type="module" src="./hub.js"></script>
+  <script type="module" src="./photos.js"></script>
 </body>
 </html>
