@@ -4,6 +4,18 @@
  "flagCountry": "United States",
  "intro": "Port Canaveral is where the trip starts and ends, right next door to the rockets of Cape Canaveral. It was the world's busiest cruise port in 2025, so expect lots of ships and a busy road on Saturdays. There's no town to walk to, but beaches, a manatee park and Kennedy Space Center are all a short drive away.",
  "topPick": "Jetty Park Beach",
+ "links": [
+  {
+   "text": "Map to Terminal 10",
+   "href": "https://www.google.com/maps/dir/?api=1&destination=9005+Charles+Rowland+Dr%2C+Cape+Canaveral%2C+FL+32920&travelmode=driving",
+   "note": "Port parking $20/day + tax"
+  },
+  {
+   "text": "Map to Park N Cruise",
+   "href": "https://www.google.com/maps/dir/?api=1&destination=Park+N+Cruise%2C+1700+Sea+Ray+Dr%2C+Merritt+Island%2C+FL+32952&travelmode=driving",
+   "note": "$12.95/day · last shuttle 14:00"
+  }
+ ],
  "dock": {
   "name": "Cruise Terminal 10 (CT10), 9005 Charles Rowland Dr, Cape Canaveral, FL 32920",
   "whereShipDocks": "North side (the 'A side') of the port. From SR 528 East take Exit 54A and follow the signs for Terminal 10. The garage, drop-off and pick-up are all at the same address. This is NOT CT5: secondary sites quoting the Port Authority's 2026 master schedule put MSC Grandiosa at CT10 every Saturday from Nov 14, 2026 to Feb 27, 2027, Dec 19 included. I couldn't open the port's PDF to check it myself. Terminals can change, so check the boarding pass in the MSC app.",
@@ -20,7 +32,7 @@
   },
   {
    "label": "Parking & drop-off",
-   "text": "Port garage at CT10. $20/day plus tax, which covers both the first and last day. Cards only, no cash, no reservations. Drop bags and family at the terminal front with the porters, then the driver parks. Disabled spaces are available. Off-site lots with shuttles are cheaper."
+   "text": "Port garage at CT10: $20/day plus tax, counting both the day you sail and the day you return, so about $160 plus tax for this 8-day stay. Cards only, no cash, no reservations; parking opens at 10:00. Drop bags and family at the terminal front with the porters, then the driver parks. Cheaper option: Park N Cruise, 1700 Sea Ray Dr, Merritt Island, about 2 miles from the port, $12.95/day booked ahead (about $104 before tax and fees for 8 days) with a free shuttle every hour. Its last shuttle to the port leaves at 14:00, so leave time if you park there. Prices checked Dec 13, 2026."
   },
   {
    "label": "Documents",
@@ -251,7 +263,9 @@
   "https://weatherspark.com/y/18784/Average-Weather-in-Cocoa-Beach-Florida-United-States-Year-Round",
   "https://seatemperature.info/december/cocoa-beach-water-temperature.html",
   "https://www.timeanddate.com/sun/usa/cape-canaveral?month=12&year=2026",
-  "https://cluballiance.aaa.com/the-extra-mile/advice/travel/closed-loop-cruise"
+  "https://cluballiance.aaa.com/the-extra-mile/advice/travel/closed-loop-cruise",
+  "https://www.parkncruiseportcanaveral.com/"
  ],
- "researched": "2026-12-13"
+ "researched": "2026-12-13",
+ "goTimes": "Sat Dec 19: check-in from 14:00, ship sails 16:00. Back Sat Dec 26 at 07:00."
 }

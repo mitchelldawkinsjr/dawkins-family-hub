@@ -109,6 +109,21 @@ export function topPick(port) {
   return p;
 }
 
+/** The only outside sites a port page may link to (maps and the port's own pages). Everything else stays local. */
+export const LINK_HOSTS = ["www.google.com", "www.portcanaveral.com"];
+
+/** Outbound links for a port: https only, allowlisted hosts only; anything else is dropped. */
+export function safeLinks(links) {
+  return (links || []).filter((l) => {
+    try {
+      const u = new URL(l.href);
+      return u.protocol === "https:" && LINK_HOSTS.includes(u.hostname);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function renderPortPage(port, trip, forecast) {
   const days = portDays(trip, port.slug);
   const flag = FLAGS[port.flagCountry];
@@ -126,6 +141,8 @@ export function renderPortPage(port, trip, forecast) {
   // Closed by default; details/summary needs no script.
   const fold = (title, body) => (body ? `<details class="card fold"><summary><h3>${title}</h3></summary>${body}</details>` : "");
   const dock = port.dock ? `<p><strong>${esc(port.dock.name)}</strong></p><p>${esc(port.dock.whereShipDocks)}</p>${port.dock.walkToTown ? `<p>${esc(port.dock.walkToTown)}</p>` : ""}` : "";
+  const links = safeLinks(port.links);
+  const linkList = links.length ? `${port.goTimes ? `<p>⏰ ${esc(port.goTimes)}</p>` : ""}<ul class="go-links">${links.map((l) => `<li><a href="${esc(l.href)}" rel="noopener noreferrer" target="_blank">${esc(l.text)}</a>${l.note ? ` <span class="dist">${esc(l.note)}</span>` : ""}</li>`).join("")}</ul><p class="label">Maps need internet.</p>` : "";
   const basics = port.basics?.length ? `<dl class="basics">${port.basics.map((b) => `<dt>${esc(b.label)}</dt><dd>${esc(b.text)}</dd>`).join("")}</dl>` : "";
   return `<!doctype html>
 <html lang="en">
@@ -153,7 +170,7 @@ export function renderPortPage(port, trip, forecast) {
       <h3>At a glance</h3>
       ${tzNote(port)}
       ${glanceDays}
-      ${pick ? `<div class="pick"><h4>⭐ Top pick for young kids</h4><p><strong>${esc(pick.name)}</strong>${pick.distance ? ` <span class="dist">📍 ${esc(pick.distance)}</span>` : ""}</p>${pick.kids ? `<p>${esc(pick.kids)}</p>` : ""}</div>` : ""}
+      ${linkList ? `<div class="go"><h4>🚗 Getting there</h4>${linkList}</div>\n      ` : ""}${pick ? `<div class="pick"><h4>⭐ Top pick for young kids</h4><p><strong>${esc(pick.name)}</strong>${pick.distance ? ` <span class="dist">📍 ${esc(pick.distance)}</span>` : ""}</p>${pick.kids ? `<p>${esc(pick.kids)}</p>` : ""}</div>` : ""}
     </section>
     <p class="intro">${esc(port.intro)}</p>
     ${fold("👀 Sights &amp; things to do", sub("🚶 Near the ship", list(port.nearDock, place)) + sub("🏖️ Family beaches", list(port.familyBeaches, place)) + sub("🏛️ Sights to see", list(port.sights, place)))}
