@@ -106,7 +106,8 @@ test("parent plans Starlink Mini; the sheet separates LAN, WAN and internet and 
     assert.equal(trip.fields.uplink, "starlink-mini-ethernet");
     const serverTrip = service.store.getRecord(trip.id);
     assert.equal(serverTrip.fields.uplink, "starlink-mini-ethernet", "the uplink reaches the server");
-    assert.match(elementText(env, "connection-hint"), /LAN, uplink and internet/);
+    // The launch probe already reported the hub, before the sheet was opened.
+    assert.match(elementText(env, "connection-hint"), /Hub reachable · uplink not reported/);
 
     // Only the service's own health endpoint is probed. No router admin API,
     // no Starlink host, no provider URL from a record.
@@ -288,6 +289,63 @@ test("a child device reads the connection sheet but every trip/uplink mutation i
   }
 });
 
+test("the real sync route refuses an unknown uplink before the store, then accepts a known one", async () => {
+  const { service, origin } = await startTravelServer();
+  try {
+    const parent = await enrollParent(origin);
+    const seqBefore = service.store.currentSeq();
+    const countBefore = service.store.recordCount();
+
+    const fields = {
+      title: "Uplink validation",
+      destination: "Nassau",
+      startDate: "2026-12-20",
+      timeZone: "America/Nassau",
+      countryCode: "BS",
+    };
+    for (const uplink of ["starlink-mini", "Starlink Mini", "__proto__", "constructor"]) {
+      const forged = newRecord({
+        type: "trip",
+        id: crypto.randomUUID(),
+        fields: { ...fields, uplink },
+        version: 1,
+        updatedAt: 1_000,
+        updatedBy: parent.deviceId,
+      });
+      const refused = await apiFetch(origin, "/api/travel/sync/push", {
+        method: "POST",
+        token: parent.token,
+        body: { changes: [forged] },
+      });
+      assert.equal(refused.status, 200);
+      assert.deepEqual(refused.json.results.map((result) => [result.status, result.reason]), [
+        ["rejected", "invalid_uplink"],
+      ]);
+      assert.equal(service.store.currentSeq(), seqBefore, `${uplink} must not burn a sequence`);
+      assert.equal(service.store.recordCount(), countBefore, `${uplink} must not enter the store`);
+    }
+
+    const valid = newRecord({
+      type: "trip",
+      id: crypto.randomUUID(),
+      fields: { ...fields, uplink: "ship-wifi" },
+      version: 1,
+      updatedAt: 2_000,
+      updatedBy: parent.deviceId,
+    });
+    const applied = await apiFetch(origin, "/api/travel/sync/push", {
+      method: "POST",
+      token: parent.token,
+      body: { changes: [valid] },
+    });
+    assert.deepEqual(applied.json.results.map((result) => result.status), ["applied"]);
+    assert.equal(service.store.currentSeq(), seqBefore + 1);
+    assert.equal(service.store.getRecord(valid.id).fields.uplink, "ship-wifi");
+  } finally {
+    await stopTravelServer(service);
+  }
+});
+
 test("a stale forged probe cannot overwrite a newer result or leak substituted evidence", async () => {
   const realFetch = globalThis.fetch;
   let resolveFirst;
@@ -308,9 +366,11 @@ test("a stale forged probe cannot overwrite a newer result or leak substituted e
     env.storageMap.set("dfh.travel.device.v1", JSON.stringify("d_0123456789abcdef01234567"));
     await bootApp(env);
 
+    // Boot starts the first probe; the two taps below race with it. Only the
+    // newest request may set the LAN state.
     const slow = env.dispatch("connection-refresh", "click");
     const fast = env.dispatch("connection-refresh", "click");
-    await fast; // the newer probe fails first and must win
+    await fast; // a newer probe fails first and must win
     resolveFirst(
       new Response(
         JSON.stringify({
@@ -326,7 +386,7 @@ test("a stale forged probe cannot overwrite a newer result or leak substituted e
     );
     const stale = await slow;
     assert.equal(stale.stale, true, "the older response is discarded");
-    assert.equal(calls, 2);
+    assert.equal(calls, 3, "one boot probe plus two explicit checks");
     assert.equal(layerState(env, "lan"), "down", "only the travel-companion health payload counts");
     const sheet = [
       elementText(env, "connection-summary"),

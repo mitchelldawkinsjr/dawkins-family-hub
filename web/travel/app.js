@@ -205,6 +205,9 @@ export function boot() {
   }
 
   function renderConnectivity() {
+    // An async probe can resolve after the page is torn down (navigation or a
+    // test harness uninstall). Never touch a DOM that is gone.
+    if (typeof window === "undefined" || typeof document === "undefined") return;
     const trip = currentTrip();
     const online =
       window.navigator.onLine === true ? true : window.navigator.onLine === false ? false : null;
@@ -2555,6 +2558,11 @@ export function boot() {
   populateCountryOptions();
   populateUplinkOptions();
   render();
+
+  // Probe once on launch so the Connection card and sheet tell the truth
+  // before the traveller opens them. An offline cold start skips the request
+  // and renders cached tools immediately; the probe never writes to storage.
+  if (window.navigator.onLine !== false) refreshConnectivity();
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined" && !window.__dfhTravelBooted) {
