@@ -4,7 +4,15 @@
 // non-secret device id and the sync cursor. Passcodes, session tokens and
 // enrollment codes live in memory only (see docs/travel/threat-model.md).
 
-import { LIMITS, RecordError, mergeRecords, recordBytes, validateEnvelope } from "./core.js";
+import { LIMITS, RecordError, SENSITIVE_FIELDS, mergeRecords, recordBytes, validateEnvelope } from "./core.js";
+
+// Same writer tuple, but the cached copy was pulled redacted (child/anonymous)
+// and the incoming one carries the sensitive values: the fuller copy wins.
+function fillsRedacted(existing, record) {
+  if (existing.version !== record.version || existing.updatedAt !== record.updatedAt) return false;
+  if (existing.updatedBy !== record.updatedBy || !existing.fields || !record.fields) return false;
+  return (SENSITIVE_FIELDS[record.type] || []).some((key) => key in record.fields && !(key in existing.fields));
+}
 
 export const STORAGE_KEYS = {
   records: "dfh.travel.records.v1",
@@ -133,7 +141,7 @@ export function createLocalStore({ storage, limits = LIMITS }) {
         // without bound and then be unable to sync.
         throw new RecordError("family_record_cap");
       }
-      const winner = existing ? mergeRecords(existing, record) : record;
+      const winner = !existing || fillsRedacted(existing, record) ? record : mergeRecords(existing, record);
       map[record.id] = winner;
       saveRecords(map);
       return { applied: winner === record, record: winner };
