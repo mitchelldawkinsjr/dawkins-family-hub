@@ -2,6 +2,7 @@
  "port": "Puerto Plata",
  "country": "Dominican Republic",
  "flagCountry": "Dominican Republic",
+ "hoursAheadOfEastern": 1,
  "intro": "Puerto Plata, the 'Silver Port', sits on the Dominican Republic's north coast under a big green mountain. Your ship docks at Taino Bay, a resort-style port with a free pool and lazy river, right next to the old town. Easy option: a pool morning, then a short taxi to the colourful streets or a calm beach.",
  "dock": {
   "name": "Taino Bay Cruise Port (Puerto Turistico Taino Bay)",

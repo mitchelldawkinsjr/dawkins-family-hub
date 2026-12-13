@@ -6,6 +6,8 @@
 .country { margin: 0; color: var(--ink-soft); }
 .when { margin: 0; padding: 0.7rem 0.9rem; list-style: none; border-radius: 18px; background: var(--sky); color: var(--sky-ink); }
 .when li + li { margin-top: 0.35rem; }
+.tz { margin: 0; font-size: 0.9rem; color: var(--ink-soft); }
+.tz-ahead { padding: 0.6rem 0.8rem; border-radius: 14px; background: var(--mango-soft); color: var(--mango-ink); font-size: 0.95rem; }
 .intro { margin: 0; font-size: 1.05rem; }
 .port-page .card h3 { font-size: 1.3rem; }
 .port-page .card p { margin: 0.3rem 0; }

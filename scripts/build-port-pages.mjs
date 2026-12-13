@@ -20,10 +20,24 @@ const FIT = { great: ["👍 Great for little kids", "fit-great"], ok: ["🙂 OK 
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const nice = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
-const clock = (hhmm) => {
-  const [h, m] = String(hhmm).split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
+/** Minutes after midnight from "HH:MM" (24-hour) or "h:mm AM/PM". */
+export function minutesOf(t) {
+  const m = String(t).trim().match(/^(\d{1,2}):(\d{2})\s*([AP]M)?$/i);
+  if (!m) throw new Error(`not a time: ${t}`);
+  const h = Number(m[1]) % (m[3] ? 12 : 24) + (/pm/i.test(m[3] || "") ? 12 : 0);
+  return h * 60 + Number(m[2]);
+}
+const hhmm = (min) => `${String(Math.floor((((min % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((min % 60) + 60) % 60).padStart(2, "0")}`;
+
+/**
+ * A port-local time shown in Eastern, 24-hour. Ports ahead of Eastern (port.hoursAheadOfEastern)
+ * also show the local time, so every time on the page says which clock it is.
+ */
+export function etTime(port, localTime) {
+  const ahead = Number(port.hoursAheadOfEastern) || 0;
+  const min = minutesOf(localTime);
+  return ahead ? `${hhmm(min - ahead * 60)} ET (${hhmm(min)} local)` : `${hhmm(min)} ET`;
+}
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
 
 /** Trip days that link to a port page, from trip.js (day.port = slug). */
@@ -50,13 +64,15 @@ function place(p) {
 
 function weatherCard(port, day, forecast) {
   const w = weatherFor(port, day, forecast);
+  const sun = forecast?.[port.slug]?.days?.[day.date];
+  const sunLine = sun?.sunrise && sun?.sunset ? `<p>Sunrise ${esc(etTime(port, sun.sunrise))} · sunset ${esc(etTime(port, sun.sunset))}</p>` : "";
   const when = `${nice(day.date)}`;
   if (w.kind === "forecast") {
     return `<section class="card wx">
   <h3>🌤️ Weather forecast · ${esc(when)}</h3>
   <p class="wx-big">${esc(w.sky)} · ${Math.round(w.hiF)}°F / ${Math.round(w.loF)}°F <small>(${Math.round((w.hiF - 32) * 5 / 9)}°C / ${Math.round((w.loF - 32) * 5 / 9)}°C)</small></p>
   <p>Chance of rain ${esc(w.rainPct)}% · wind up to ${Math.round(w.wind)} mph · UV ${esc(Math.round(w.uv))}</p>
-  <p>Sunrise ${esc(w.sunrise)} · sunset ${esc(w.sunset)}</p>
+  ${sunLine}
   <p class="label">Forecast from Open-Meteo, taken ${esc(nice(w.asOf))}. Forecasts change: check the ship's daily program on the day.</p>
 </section>`;
   }
@@ -64,17 +80,24 @@ function weatherCard(port, day, forecast) {
   <h3>🌤️ Typical weather · ${esc(w.month || "December")}</h3>
   <p class="wx-big">Highs about ${esc(w.highF)}°F, lows about ${esc(w.lowF)}°F <small>(${esc(w.highC)}°C / ${esc(w.lowC)}°C)</small></p>
   ${w.seaTempF ? `<p>Sea about ${esc(w.seaTempF)}°F${w.rainyDays ? ` · rain: ${esc(w.rainyDays)}` : ""}</p>` : w.rainyDays ? `<p>Rain: ${esc(w.rainyDays)}</p>` : ""}
-  ${w.sunrise || w.sunset ? `<p>Sunrise ${esc(w.sunrise)} · sunset ${esc(w.sunset)}</p>` : ""}
+  ${sunLine}
   ${w.notes ? `<p>${esc(w.notes)}</p>` : ""}
   <p class="label">Typical weather for this time of year, not a forecast: ${esc(nice(day.date))} was too far ahead to forecast when this page was made.</p>
 </section>`;
+}
+
+function tzNote(port) {
+  const ahead = Number(port.hoursAheadOfEastern) || 0;
+  if (!ahead) return `<p class="tz">🕐 Times are Eastern (ET), 24-hour.</p>`;
+  const hrs = ahead === 1 ? "one hour" : `${ahead} hours`;
+  return `<p class="tz tz-ahead">🕐 Local time in ${esc(port.port)} is ${hrs} ahead of Eastern. Times on this page are Eastern (ET), 24-hour, with the local time in brackets. Times written inside the descriptions below (like opening hours) are local time.</p>`;
 }
 
 export function renderPortPage(port, trip, forecast) {
   const days = portDays(trip, port.slug);
   const flag = FLAGS[port.flagCountry];
   const when = days.map((d) => {
-    const times = (d.events || []).map(([t, what]) => `${clock(t)} ${what}`).join(" · ");
+    const times = (d.events || []).map(([t, what]) => `${etTime(port, t)} ${what}`).join(" · ");
     return `<li><strong>${esc(nice(d.date))}</strong> · ${esc(d.title)}${times ? `<br><small>${esc(times)}</small>` : ""}</li>`;
   }).join("");
   const exc = (port.mscExcursions || []).map((e) => {
@@ -105,6 +128,7 @@ export function renderPortPage(port, trip, forecast) {
       <div><h2 class="page-title">${esc(port.port)}</h2><p class="country">${esc(port.country)}</p></div>
     </div>
     <ul class="when">${when}</ul>
+    ${tzNote(port)}
     <p class="intro">${esc(port.intro)}</p>
     ${days.map((d) => weatherCard(port, d, forecast)).join("\n")}
     ${section("🚢 Where the ship docks", port.dock ? `<p><strong>${esc(port.dock.name)}</strong></p><p>${esc(port.dock.whereShipDocks)}</p>${port.dock.walkToTown ? `<p>${esc(port.dock.walkToTown)}</p>` : ""}` : "")}
