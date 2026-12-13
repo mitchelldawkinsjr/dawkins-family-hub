@@ -71,6 +71,10 @@
             <span class="b-icon" aria-hidden="true">🛟</span>
             <span><strong>Safety &amp; help</strong><small id="safety-hint">Emergency numbers and who to call</small></span>
           </button>
+          <button class="big b-card b-connection" type="button" data-open="connection-sheet">
+            <span class="b-icon sky" aria-hidden="true">📡</span>
+            <span><strong>Connection</strong><small id="connection-hint">LAN, uplink and internet</small></span>
+          </button>
           <button class="big b-card" type="button" data-open="packing-sheet">
             <span class="b-icon mango" aria-hidden="true">🧳</span>
             <span><strong>Packing list</strong><small id="packing-hint">Nothing on the list yet</small></span>
@@ -196,6 +200,27 @@
     </div>
   </section>
 
+  <section id="connection-sheet" class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="connection-title" hidden>
+    <div class="sheet-card">
+      <h2 id="connection-title">📡 Connection</h2>
+      <p id="connection-summary" class="note"></p>
+      <div class="connection-layers">
+        <div id="connection-lan" class="connection-row"></div>
+        <div id="connection-wan" class="connection-row"></div>
+        <div id="connection-internet" class="connection-row"></div>
+      </div>
+      <p id="connection-uplink" class="note"></p>
+      <p id="connection-provider" class="note"></p>
+      <h3>What still works</h3>
+      <p id="connection-local"></p>
+      <ul id="connection-deps" class="connection-deps"></ul>
+      <p id="connection-checked" class="note"></p>
+      <button id="connection-refresh" class="btn primary" type="button">Check again</button>
+      <p class="note small">The router's WAN and internet status stay on the router dashboard. This page never sees Starlink sign-in details and never assumes an uplink is online.</p>
+      <button class="btn ghost" type="button" data-close>Close</button>
+    </div>
+  </section>
+
   <section id="elsewhere-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="elsewhere-title" hidden>
     <div class="sheet-card">
       <h2 id="elsewhere-title">Somewhere else</h2>
@@ -306,6 +331,9 @@
         <input id="trip-destination" maxlength="120" placeholder="Destination">
         <label class="pick">Country for emergency numbers
           <select id="trip-country"></select>
+        </label>
+        <label class="pick">Planned internet uplink
+          <select id="trip-uplink"></select>
         </label>
         <input id="trip-start" placeholder="Start date YYYY-MM-DD">
         <input id="trip-timezone" placeholder="Time zone, e.g. America/New_York">

@@ -32,13 +32,19 @@
 // comes up read-only until the family passcode is re-entered.
 
 import {
+  CONNECTIVITY_DEPENDENCIES,
   COUNTRY_CODES,
   COUNTRY_REFERENCE,
   EMERGENCY_CONTACT_KINDS,
   ENROLL_CODE_RE,
   RecordError,
+  SCHEMA_VERSION,
   SENSITIVE_FIELDS,
+  STARLINK_PROVIDER_STATUS,
+  UPLINK_KINDS,
+  UPLINK_LABELS,
   countryReference,
+  deriveConnectivity,
   emergencyNumbers,
   formatDateLabel,
   formatZonedTime,
@@ -47,8 +53,11 @@ import {
   isValidTimeZone,
   newRecord,
   normalizeCountryCode,
+  normalizeUplinkKind,
   omitUnknownSensitive,
   toTelHref,
+  uplinkLabel,
+  usesStarlinkMini,
 } from "./lib/core.js";
 import { createLocalStore, OutboxFullError, StorageFullError } from "./lib/store.js";
 import { createSyncClient } from "./lib/sync-client.js";
@@ -140,6 +149,11 @@ export function boot() {
   // changing the trip. Never persisted.
   let safetyCountryPick = null;
 
+  // WS6 connectivity state. Memory only: a probe result is a convenience, not
+  // trip data, so it is never written to storage. `requestId` discards an
+  // older in-flight response so stale evidence cannot overwrite a newer check.
+  const connectivity = { hub: "unknown", checkedAt: null, checking: false, requestId: 0 };
+
   function revealAllowed(record) {
     // A passport/visa number needs a parent session (and therefore the family
     // passcode). A booking reference is local trip data and can be revealed
@@ -170,6 +184,144 @@ export function boot() {
 
   function setSyncStatus(text) {
     setText("sync-status", text);
+  }
+
+  // --- connectivity awareness (WS6) ----------------------------------------
+  // Only the unimplemented-provider health endpoint is probed. The app never
+  // calls the router admin API, a Starlink endpoint or any URL supplied by a
+  // record, so a substituted record or provider object cannot become evidence.
+
+  function connectivityHealthUrl() {
+    try {
+      if (typeof location !== "undefined" && location.origin) return new URL("/health", location.origin).href;
+    } catch {
+      /* fall through to a same-origin relative path */
+    }
+    return "/health";
+  }
+
+  function linkStateWord(state) {
+    return state === "up" ? "Up" : state === "down" ? "Down" : "Not reported";
+  }
+
+  function renderConnectivity() {
+    // An async probe can resolve after the page is torn down (navigation or a
+    // test harness uninstall). Never touch a DOM that is gone.
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const trip = currentTrip();
+    const online =
+      window.navigator.onLine === true ? true : window.navigator.onLine === false ? false : null;
+    const view = deriveConnectivity({
+      online,
+      hub: connectivity.hub,
+      uplink: trip ? trip.fields.uplink || null : null,
+    });
+
+    setText("connection-summary", view.headline);
+    let hint;
+    if (view.phone === "down") hint = "Offline — saved travel tools still work";
+    else if (view.layers[0].state === "up") hint = "Hub reachable · uplink not reported";
+    else if (view.layers[0].state === "down") hint = "Hub not reachable — saved data works";
+    else hint = "LAN, uplink and internet";
+    setText("connection-hint", hint);
+
+    for (const layer of view.layers) {
+      const box = el(`connection-${layer.key}`);
+      if (!box) continue;
+      box.replaceChildren();
+      box.setAttribute("data-state", layer.state);
+      addText(box, "strong", `${layer.label}: ${linkStateWord(layer.state)}`);
+      addText(box, "span", layer.detail, "note small");
+    }
+
+    const kind = trip ? normalizeUplinkKind(trip.fields.uplink || "") : null;
+    setText("connection-uplink", kind ? `Planned uplink: ${uplinkLabel(kind)}` : "Planned uplink: not set");
+    setText(
+      "connection-provider",
+      usesStarlinkMini(kind)
+        ? `${STARLINK_PROVIDER_STATUS.label}. ${STARLINK_PROVIDER_STATUS.detail}`
+        : "Starlink Mini is not the planned uplink for this trip. This page never asks for Starlink credentials."
+    );
+
+    const deps = el("connection-deps");
+    if (deps) {
+      deps.replaceChildren();
+      for (const dep of CONNECTIVITY_DEPENDENCIES) {
+        addText(deps, "li", `${dep.service} — ${dep.detail}`, dep.needs === "internet" ? "needs-internet" : "");
+      }
+    }
+
+    setText("connection-local", "Downloaded itinerary, tickets, documents, safety and packing always open from this device.");
+    setText(
+      "connection-checked",
+      connectivity.checking
+        ? "Checking the family hub…"
+        : connectivity.checkedAt
+          ? `Family hub checked ${formatSyncedAt(connectivity.checkedAt)}`
+          : "Family hub not checked yet."
+    );
+  }
+
+  async function refreshConnectivity() {
+    const requestId = ++connectivity.requestId;
+    if (window.navigator.onLine === false) {
+      connectivity.hub = "down";
+      connectivity.checkedAt = Date.now();
+      connectivity.checking = false;
+      renderConnectivity();
+      return { ok: false, offline: true, hub: "down" };
+    }
+
+    connectivity.checking = true;
+    renderConnectivity();
+
+    let hub = "down";
+    try {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+      let response;
+      try {
+        response = await fetch(connectivityHealthUrl(), {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error",
+          signal: controller ? controller.signal : undefined,
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (requestId !== connectivity.requestId) return { ok: false, stale: true, hub: connectivity.hub };
+
+      if (response && response.ok) {
+        let body = null;
+        try {
+          body = await response.json();
+        } catch {
+          body = null;
+        }
+        if (
+          requestId === connectivity.requestId &&
+          body &&
+          body.ok === true &&
+          body.service === "travel-companion" &&
+          body.schemaVersion === SCHEMA_VERSION
+        ) {
+          hub = "up";
+        }
+      }
+    } catch {
+      hub = "down";
+    }
+
+    // A slower earlier probe must never overwrite a newer result.
+    if (requestId !== connectivity.requestId) return { ok: false, stale: true, hub: connectivity.hub };
+    connectivity.hub = hub;
+    connectivity.checkedAt = Date.now();
+    connectivity.checking = false;
+    renderConnectivity();
+    return { ok: hub === "up", hub };
   }
 
   // A rejected write is permanent for this build (role, cap, schema or size).
@@ -670,6 +822,33 @@ export function boot() {
     }
   }
 
+  function populateUplinkOptions() {
+    const select = el("trip-uplink");
+    if (!select) return;
+    const current = select.value;
+    const list = [];
+    const none = document.createElement("option");
+    none.setAttribute("value", "");
+    none.textContent = "Not set";
+    list.push(none);
+    for (const kind of UPLINK_KINDS) {
+      const option = document.createElement("option");
+      option.setAttribute("value", kind);
+      option.textContent = UPLINK_LABELS[kind];
+      list.push(option);
+    }
+    select.replaceChildren(...list);
+    if (current) select.value = current;
+  }
+
+  function fillTripUplink(kind) {
+    const select = el("trip-uplink");
+    if (!select) return;
+    // The trip validator only accepts the closed enum, so an unknown value
+    // cannot be merged from another device. Render blank rather than guess.
+    fill("trip-uplink", normalizeUplinkKind(kind || "") || "");
+  }
+
   function fillTripCountry(code) {
     const select = el("trip-country");
     if (!select) return;
@@ -988,6 +1167,7 @@ export function boot() {
     renderSyncMeta();
     renderFamily(canEdit);
     renderSafety();
+    renderConnectivity();
     renderContactEditor(canEdit);
   }
 
@@ -1068,6 +1248,7 @@ export function boot() {
       fill("trip-timezone", fields.timeZone || "");
       fill("trip-emergency", fields.emergencyInstructions || "");
       fillTripCountry(fields.countryCode || "");
+      fillTripUplink(fields.uplink || "");
       setText("trip-note", "Editing this trip — save to update.");
     } else if (type === "itinerary-day") {
       fill("day-trip", fields.tripId);
@@ -1264,6 +1445,9 @@ export function boot() {
         existing ? existing.fields.emergencyInstructions || "" : ""
       ),
       countryCode: countryCode || "",
+      uplink: normalizeUplinkKind(
+        field("trip-uplink", existing ? existing.fields.uplink || "" : "")
+      ) || "",
     };
     const record = buildRecord("trip", fields, existing);
     fill("trip-title", "");
@@ -1271,6 +1455,7 @@ export function boot() {
     fill("trip-start", "");
     fill("trip-timezone", "");
     fill("trip-emergency", "");
+    fill("trip-uplink", "");
     if (editing && editing.type === "trip") editing = null;
     const saved = await saveOfflineFirst(record, "trip-note");
     if (saved) setText("trip-note", existing ? "Trip updated." : "Trip created.");
@@ -2190,6 +2375,7 @@ export function boot() {
     if (id === "cabin-sheet" && sync.sessionRole() !== "parent") return;
     if (openSheetId) closeSheet();
     if (id === "sea-sheet" && sync.hasSession()) syncNow();
+    if (id === "connection-sheet") refreshConnectivity();
     const sheet = el(id);
     if (!sheet) return;
     lastFocus = typeof document.activeElement === "object" ? document.activeElement : null;
@@ -2331,14 +2517,21 @@ export function boot() {
     await syncNow();
   });
 
-  // Keep the online/offline label and stale banner live without requiring a
-  // reload. The Node DOM harness has no window.addEventListener, so guard it.
+  on("connection-refresh", "click", () => refreshConnectivity());
+
+  // Keep the online/offline label, stale banner and connection sheet live
+  // without requiring a reload. The Node DOM harness has no
+  // window.addEventListener, so guard it.
   if (typeof window.addEventListener === "function") {
     window.addEventListener("online", () => {
       setNetStatus();
       render();
+      refreshConnectivity();
     });
     window.addEventListener("offline", () => {
+      connectivity.hub = "down";
+      connectivity.checkedAt = Date.now();
+      connectivity.checking = false;
       setNetStatus();
       render();
     });
@@ -2354,12 +2547,22 @@ export function boot() {
     }
   }
   refreshView();
-  if (typeof window.addEventListener === "function") setInterval(refreshView, 30000); // real browsers only, not the test DOM
+  // Real browsers only: the Node DOM harness has neither event target nor a
+  // window timer, and a stray interval would keep the test process alive.
+  if (typeof window.addEventListener === "function" && typeof window.setInterval === "function") {
+    window.setInterval(refreshView, 30000);
+  }
 
   // Country lists are built from the bundled reference once per boot; no
   // network request and no shared state outside this closure.
   populateCountryOptions();
+  populateUplinkOptions();
   render();
+
+  // Probe once on launch so the Connection card and sheet tell the truth
+  // before the traveller opens them. An offline cold start skips the request
+  // and renders cached tools immediately; the probe never writes to storage.
+  if (window.navigator.onLine !== false) refreshConnectivity();
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined" && !window.__dfhTravelBooted) {
