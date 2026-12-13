@@ -1,0 +1,76 @@
+{
+ "port-canaveral": {
+  "asOf": "2026-12-13",
+  "source": "Open-Meteo forecast API",
+  "days": {
+   "2026-12-19": {
+    "hiF": 71.9,
+    "loF": 60.3,
+    "rainPct": 14,
+    "wind": 11.1,
+    "uv": 2.7,
+    "sky": "Showers",
+    "sunrise": "7:09 AM",
+    "sunset": "5:29 PM"
+   },
+   "2026-12-26": {
+    "hiF": 83.7,
+    "loF": 69.5,
+    "rainPct": 48,
+    "wind": 8.8,
+    "uv": 3.95,
+    "sky": "Light drizzle",
+    "sunrise": "7:12 AM",
+    "sunset": "5:33 PM"
+   }
+  }
+ },
+ "nassau": {
+  "asOf": "2026-12-13",
+  "source": "Open-Meteo forecast API",
+  "days": {
+   "2026-12-20": {
+    "hiF": 79.2,
+    "loF": 69.6,
+    "rainPct": 15,
+    "wind": 35.1,
+    "uv": 4.3,
+    "sky": "Thunderstorms",
+    "sunrise": "6:49 AM",
+    "sunset": "5:24 PM"
+   }
+  }
+ },
+ "ocean-cay": {
+  "asOf": "2026-12-13",
+  "source": "Open-Meteo forecast API",
+  "days": {
+   "2026-12-21": {
+    "hiF": 72.4,
+    "loF": 63.8,
+    "rainPct": 34,
+    "wind": 24.2,
+    "uv": 2.3,
+    "sky": "Light drizzle",
+    "sunrise": "6:58 AM",
+    "sunset": "5:31 PM"
+   }
+  }
+ },
+ "puerto-plata": {
+  "asOf": "2026-12-13",
+  "source": "Open-Meteo forecast API",
+  "days": {
+   "2026-12-23": {
+    "hiF": 80.8,
+    "loF": 73.3,
+    "rainPct": 54,
+    "wind": 12.2,
+    "uv": 5.5,
+    "sky": "Light drizzle",
+    "sunrise": "7:13 AM",
+    "sunset": "6:10 PM"
+   }
+  }
+ }
+}

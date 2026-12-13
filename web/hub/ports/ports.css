@@ -1,0 +1,29 @@
+/* Port pages: hub.css does the colours, fonts and cards; this only lays out the port page. */
+.port-page main { display: grid; gap: 0.9rem; }
+.port-page .top { justify-content: flex-start; }
+.port-hero { display: flex; align-items: center; gap: 0.9rem; margin-top: 0.25rem; }
+.flag { width: 96px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.country { margin: 0; color: var(--ink-soft); }
+.when { margin: 0; padding: 0.7rem 0.9rem; list-style: none; border-radius: 18px; background: var(--sky); color: var(--sky-ink); }
+.when li + li { margin-top: 0.35rem; }
+.intro { margin: 0; font-size: 1.05rem; }
+.port-page .card h3 { font-size: 1.3rem; }
+.port-page .card p { margin: 0.3rem 0; }
+.plist { margin: 0; padding: 0; list-style: none; }
+.plist li { padding: 0.55rem 0; border-top: 1px solid var(--line); }
+.plist li:first-child { border-top: 0; padding-top: 0; }
+.dist { display: inline-block; margin: 0.1rem 0.2rem 0.1rem 0; padding: 0 0.45rem; border-radius: 999px; background: var(--surface-mid); font-size: 0.8rem; }
+.kids, .fit { display: block; margin-top: 0.3rem; padding: 0.35rem 0.6rem; border-radius: 12px; font-size: 0.9rem; }
+.kids { background: var(--ok-soft); color: var(--ok-ink); }
+.fit-great { background: var(--ok-soft); color: var(--ok-ink); }
+.fit-ok { background: var(--mango-soft); color: var(--mango-ink); }
+.fit-no { background: var(--late-soft); color: var(--late-ink); }
+.wx { background: var(--surface-low); }
+.wx-big { font-size: 1.15rem; }
+.label { color: var(--ink-soft); font-size: 0.8rem; }
+.basics { margin: 0; }
+.basics dt { margin-top: 0.5rem; color: var(--teal-strong); }
+.basics dd { margin: 0.1rem 0 0; }
+.sources { font-size: 0.8rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.sources h3 { margin: 0.5rem 0 0.25rem; font-size: 0.95rem; }
+.sources ul { padding-left: 1.1rem; }

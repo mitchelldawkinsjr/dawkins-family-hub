@@ -1,0 +1,282 @@
+{
+ "port": "Ocean Cay MSC Marine Reserve",
+ "country": "The Bahamas",
+ "flagCountry": "Bahamas",
+ "intro": "Ocean Cay is MSC's own private island, about 20 miles south of Bimini: white sand, turquoise water and a big striped lighthouse. The ship docks right at the island, so you just walk off. Lunch is included, and the calm lagoon beaches suit little swimmers best.",
+ "dock": {
+  "name": "Ocean Cay pier",
+  "whereShipDocks": "The ship ties up alongside the island's own pier. No tender boats. Usually only one ship is in port per day.",
+  "walkToTown": "Lighthouse Bay, the nearest beach, is about a 5-minute walk from the ship. The island is flat with paved, signed paths, and the farthest point is roughly 15–30 minutes on foot. A free tram leaves from the Transportation Pavilion near the pier, about every 15–20 minutes per one 2026 report. Take it for far beaches like Bimini Beach and Paradise Sands, or when little legs are tired."
+ },
+ "basics": [
+  {
+   "label": "Currency & paying",
+   "text": "No cash or credit cards. Everything goes on your MSC cruise card, so bring it. The Bahamian dollar equals the US dollar, but you won't need either."
+  },
+  {
+   "label": "What's included",
+   "text": "Free: beach time, loungers, the BBQ lunch buffet at Seakers Food Court/Hall, the Boho Food Hall near Sunset Beach, some food trucks, and the tram. Paid: alcohol and specialty drinks (your drinks package works here), one or more food trucks, the ice cream parlour, umbrella and lounger sets on North/South Beach, cabanas, rentals and tours."
+  },
+  {
+   "label": "Getting around",
+   "text": "Walk the flat, paved paths or ride the free tram from the Transportation Pavilion by the pier. Bring a stroller with big wheels. Paths are paved, but beaches are soft sand."
+  },
+  {
+   "label": "Restrooms & shade",
+   "text": "Restrooms are near Seakers Food Court and the family cove, and at Lighthouse Bay. We couldn't confirm where else. There is little natural shade. Lighthouse Bay has a few free umbrellas that go fast. Other umbrellas, relaxation sets and cabanas are paid, so book them in the MSC for Me app before the day."
+  },
+  {
+   "label": "Water",
+   "text": "Bring refillable bottles. Water and soft drinks are served with the included lunch, and one guide mentions refill points. Bring your own water for the walk and the beach anyway."
+  },
+  {
+   "label": "Lifeguards",
+   "text": "One 2026 map lists lifeguards at Lighthouse Bay, North Beach and South Beach. Cruise Critic says every beach has one. Either way, watch the kids yourself all the time."
+  },
+  {
+   "label": "Phone & Wi-Fi",
+   "text": "The island has its own paid Wi-Fi, separate from the ship's. Some US phones get roaming signal here, so turn off data roaming unless your plan covers the Bahamas."
+  },
+  {
+   "label": "Plugs",
+   "text": "Nowhere to plug in on the beach. Charge phones and the power bank on the ship."
+  },
+  {
+   "label": "Time zone",
+   "text": "Eastern Time, the same as Miami. No clock change."
+  },
+  {
+   "label": "Back on board",
+   "text": "Everyone and every bag is screened again at the pier. Aim to be back well before all-aboard. The ship leaves at 18:00."
+  }
+ ],
+ "popularFor": [
+  "Calm, shallow lagoon beaches",
+  "Free BBQ lunch on the beach",
+  "The 100-foot candy-striped lighthouse",
+  "Snorkeling in a protected marine reserve",
+  "Marine Conservation Center and coral nursery",
+  "Easy walk-off day with no tender or taxi"
+ ],
+ "funFacts": [
+  "Ocean Cay is a man-made island! It was dredged up in the late 1960s so people could mine its white sand.",
+  "The sand here is a special kind called aragonite, made of tiny round grains called oolites.",
+  "After the sand mine closed, the island sat abandoned and rusty. MSC cleaned out all the old machinery and planted it again before opening it to guests in December 2019.",
+  "MSC leased the island from the Bahamas for 100 years.",
+  "The whole island is a marine reserve, so sea life around it is protected.",
+  "Scientists here grow 'super corals' that can handle warmer water, then use them to help repair reefs.",
+  "The Marine Conservation Center opened in April 2025. It has coral tanks you can peek into.",
+  "The lighthouse is about 100 feet tall with 165 steps. On late-night visits it puts on a light show with more than 34,000 lights.",
+  "The island is about 95–104 acres. That's roughly 70 football fields!"
+ ],
+ "nearDock": [
+  {
+   "name": "Lighthouse Bay Beach",
+   "distance": "About a 5-minute walk",
+   "what": "Closest beach, facing the ship and the lighthouse. It has a few free umbrellas, bean bags, daily entertainment, a bar, a food truck and easy restrooms. It's busy by late morning.",
+   "kids": "Easiest beach for a short trip off the ship with toddlers."
+  },
+  {
+   "name": "Welcome Pavilion LEGO pop-up",
+   "distance": "Right by the arrival area",
+   "what": "Announced for 2026: seven LEGO mascot figures plus MSC's mascot Doremi, set up as a welcome activity. It was rolling out in phases, so check it's running on your day.",
+   "kids": "A quick photo stop for little ones."
+  },
+  {
+   "name": "Seakers Food Court / Food Hall",
+   "distance": "Near the pier and South Beach",
+   "what": "The main free BBQ buffet with burgers, salads and more. It has shaded seating and restrooms nearby. Lines peak around 12:00–12:30.",
+   "kids": "Eat early, around 11:30, to skip the line with hungry kids."
+  }
+ ],
+ "sights": [
+  {
+   "name": "The Lighthouse",
+   "distance": "By Lighthouse Bay, a few minutes from the ship",
+   "what": "A 100-foot striped lighthouse with 360-degree views from the top. The climb is 165 steps with two rest breaks and a guide, about 30 minutes in all. The grated floors let you see the ground below.",
+   "kids": "Fine to look at for everyone. The climb only suits kids who can manage 165 steps and aren't scared of the see-through floor. No minimum age was found.",
+   "cost": "paid (about $9–11 in 2025–26 reports)",
+   "walkable": true
+  },
+  {
+   "name": "Marine Conservation Center",
+   "distance": "On the island, walkable",
+   "what": "Opened April 2025. It has coral tanks showing the 'Super Coral' program, interactive exhibits and short talks. It's air-conditioned and one report says it opens at 11:00. No reservation needed.",
+   "kids": "A cool break from the sun, and kids like seeing the baby corals.",
+   "cost": "free",
+   "walkable": true
+  },
+  {
+   "name": "AR treasure hunt",
+   "distance": "Wooden sculptures around the island",
+   "what": "Announced for 2026: scan the wooden sculptures with a phone to unlock stories about the sea. Needs the app and a phone.",
+   "kids": "Good for the 5–8s. We couldn't confirm whether it's free or how it works.",
+   "cost": "unconfirmed",
+   "walkable": true
+  },
+  {
+   "name": "Lighthouse light show",
+   "distance": "Lighthouse Bay",
+   "what": "A 5-minute show with music and more than 34,000 lights, twice a night, only on late or overnight calls.",
+   "kids": "Your ship leaves at 18:00, just after sunset, so you probably won't see it. You might catch the lights from the deck as you sail away, but we couldn't confirm that.",
+   "cost": "free",
+   "walkable": true
+  }
+ ],
+ "familyBeaches": [
+  {
+   "name": "South Beach",
+   "distance": "Near the pier and Seakers food court, short walk",
+   "what": "Lagoon beach, calm and clear, and the liveliest. One 2026 guide says it stays shallow for about 50 feet out. It has lifeguards (per a 2026 map). Paid umbrella and lounger sets and cabanas. Close to food and restrooms.",
+   "kids": "Best all-round pick for toddlers to 8-year-olds."
+  },
+  {
+   "name": "North Beach",
+   "distance": "Lagoon side, short walk or tram",
+   "what": "Calm lagoon water with fewer rocks than the ocean side. Lifeguards (per a 2026 map). Paid umbrella sets and cabanas. Quieter than South Beach.",
+   "kids": "Good calm-water alternative if South Beach is crowded."
+  },
+  {
+   "name": "Seakers Cove (family beach)",
+   "distance": "Next to Ocean Cay Village and the food court",
+   "what": "MSC's family beach, with shallow water, extra seating, and food and restrooms nearby. A 2025 review found lots of seaweed and shells, so wear water shoes. A splash pad, playground and ropes course are planned, but MSC says they'll be finished in late 2027, so expect no play area in December 2026.",
+   "kids": "Shallow and close to everything. Pack water shoes."
+  },
+  {
+   "name": "Lighthouse Bay Beach",
+   "distance": "About 5 minutes from the ship",
+   "what": "Closest to the ship, with a few free umbrellas, bean bags, a bar and lifeguards. Easy restrooms. Gets crowded by about 11:30. Faces the pier, not the lagoon.",
+   "kids": "Handy for nap-time runs back to the ship."
+  }
+ ],
+ "withLittleOnes": [
+  "Go early. Get off around 08:00–09:00 to grab shade and a good spot.",
+  "Shade is scarce. If you want it, book an umbrella set or cabana in the MSC for Me app before the day. Free umbrellas at Lighthouse Bay go fast.",
+  "Take beach towels from the ship. The island doesn't hand them out.",
+  "Pack reef-safe sunscreen, hats, rash guards and water shoes. It's a marine reserve and there are shells and seaweed.",
+  "Bring bug spray for no-see-ums around late afternoon.",
+  "Stick to the lagoon beaches (South, North, Seakers Cove) for calm, shallow water. The ocean-facing beaches, like Sunset Beach, are breezier and rockier.",
+  "Bring your own floaties or puddle jumpers for little ones. We couldn't confirm whether life jackets are free to borrow.",
+  "Eat lunch early, around 11:30, to beat the noon buffet rush.",
+  "Use the free tram for far beaches. With a stroller, stay on the paved paths.",
+  "Bring the cruise cards. No cash or credit cards on the island.",
+  "No kids' club and no babysitting on the island. Kids stay with you all day.",
+  "Swim diapers: pack your own. We couldn't confirm MSC's island rule for kids in diapers, so check at the excursions desk.",
+  "Leave plenty of time to get back. Everyone is screened again at the pier and the ship leaves at 18:00."
+ ],
+ "mscExcursions": [
+  {
+   "name": "Ocean Cay Life Tram Tour",
+   "duration": "About 90 minutes",
+   "what": "Guided tram ride with stops at the freshwater wetland, the wedding pavilion and helipad, and the crew beach, all about the island's eco story. Waiver required.",
+   "kidFit": "ok",
+   "kidNote": "Minimum age 4, so toddlers can't go. Fine for 4–8s, but it's a talky tour."
+  },
+  {
+   "name": "Lighthouse Climb",
+   "duration": "About 30 minutes",
+   "what": "Guided climb up 165 steps to the top of the 100-foot lighthouse, with two rest stops.",
+   "kidFit": "ok",
+   "kidNote": "No minimum age found. The grated floor may scare some kids. Not for toddlers who'd need carrying."
+  },
+  {
+   "name": "Ocean Cay Snorkeling Adventure",
+   "duration": "About 2 hours",
+   "what": "Guided boat trip to a snorkel spot away from the main beach.",
+   "kidFit": "ok",
+   "kidNote": "Minimum age 5 per fan and partner sites. Only for confident young swimmers."
+  },
+  {
+   "name": "SNUBA at Ocean Cay",
+   "duration": "About 2 hours",
+   "what": "Breathe through a hose from a surface air supply to go deeper than snorkeling. No certification needed.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 8. Only your oldest, if 8 and a confident swimmer."
+  },
+  {
+   "name": "Ocean Cay Kayak Explorer Tour",
+   "duration": "About 2 hours",
+   "what": "Guided kayak paddle around the island's waters.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 10."
+  },
+  {
+   "name": "Ocean Cay Paddleboard Tour",
+   "duration": "Not confirmed",
+   "what": "Guided stand-up paddleboard tour.",
+   "kidFit": "no",
+   "kidNote": "Minimum age 14."
+  },
+  {
+   "name": "Ocean Cay WaveRunner Tour",
+   "duration": "About 1–1.5 hours",
+   "what": "Guided jet ski ride, one driver plus one rider.",
+   "kidFit": "no",
+   "kidNote": "We couldn't confirm a minimum age. Not suitable for toddlers to 8s."
+  },
+  {
+   "name": "Bahama Breeze Escape",
+   "duration": "About 1.5–2 hours",
+   "what": "Catamaran trip to anchor offshore for a swim, with a rum punch.",
+   "kidFit": "no",
+   "kidNote": "21+ per a fan site."
+  },
+  {
+   "name": "Sunset Champagne Cruise",
+   "duration": "About 1 hour",
+   "what": "Catamaran around the lagoon at sunset, with champagne.",
+   "kidFit": "no",
+   "kidNote": "21+. Also likely too late for an 18:00 departure."
+  },
+  {
+   "name": "Ocean Cay LED Crystal Kayaking by Night / Glow Nighttime Stand Up Paddle Boarding / Beachside Stargazing",
+   "duration": "About 1 hour each",
+   "what": "Night-time activities on late or overnight calls only.",
+   "kidFit": "no",
+   "kidNote": "Not possible with an 18:00 departure. Night kayaking is 8+ and night paddleboarding is 14+ anyway."
+  },
+  {
+   "name": "Snorkel gear, kayak, paddleboard and float mat rentals; umbrella sets; cabanas",
+   "duration": "Hourly or all day",
+   "what": "Self-serve beach rentals. Cabanas seat up to about 6, with shade and loungers. All are bookable in the app.",
+   "kidFit": "great",
+   "kidNote": "A cabana or umbrella set is the best buy for a family of 5 with little ones. Snorkel gear has no age limit, but bring kid-size masks if you can."
+  }
+ ],
+ "mscExcursionsNote": "We couldn't open MSC's own excursion pages. Names and age limits come from MSC partner/fan sites (mscfriends.org, msccruisefan.com, early 2026), reviews (Cruise Critic, Cruise Hive, Seabound Journeys, Sept 2026) and MSC press releases, checked December 2026. MSC changes the list and the age rules by sailing. Check the MSC for Me app for your Grandiosa date and book there. No paid tour suits toddlers well. The best family 'extras' are shade (umbrella set or cabana) and the free Conservation Center.",
+ "weatherTypical": {
+  "month": "December",
+  "highF": 77,
+  "lowF": 68,
+  "highC": 25,
+  "lowC": 20,
+  "rainyDays": "About 7–13 days with some rain, mostly short showers. December is in the drier season.",
+  "seaTempF": 77,
+  "sunrise": "2026-12-21 about 06:58 EST (calculated)",
+  "sunset": "2026-12-21 about 17:32 EST (calculated)",
+  "notes": "Usually warm and sunny with about 7 hours of sun. The water feels cool to small kids (about 77°F), and a north wind or front can make it breezy and cooler. Bring a light layer for the afternoon. Night lows from different sources range from the low 60s to about 72°F. UV is moderate (about 5), but sun on white sand is still strong."
+ },
+ "sources": [
+  "https://www.cruisehive.com/things-to-know-about-ocean-cay-msc-marine-reserve/37450",
+  "https://www.familytravelmagazine.com/guide-to-the-msc-ocean-cay-marine-reserve-private-island",
+  "https://cruises.scottsanfilippo.com/msc-ocean-cay-map/",
+  "https://cruisingwithcrystalandmarshall.com/ocean-cay-complete-guide-a-closer-look-at-mscs-private-island/",
+  "https://privateislandinsider.com/islands/ocean-cay/",
+  "https://seaboundjourneys.com/best-ocean-cay-shore-excursions.html",
+  "https://cruisevoices.com/threads/ocean-cay-msc-marine-reserve-complete-guide-2026-beaches-prices-excursions-new-marine-conservation-center.118/",
+  "https://www.cruisecritic.com/articles/everything-you-need-to-know-about-ocean-cay-msc-marine-reserve-msc-cruises-private-island",
+  "https://www.mscpressarea.com/en_US/press-releases/msc-cruises-reveals-lineup-of-new-family-entertainment-experiences-at-ocean-cay-m/",
+  "https://www.mscpressarea.com/en_INT/press-releases/msc-cruises-to-further-upgrade-ocean-cay-with-brand-new-guest-experiences-and-ext/",
+  "https://www.cruisemapper.com/news/15609-ocean-cay-msc-marine-reserve-new-family-wellness-offerings",
+  "https://www.mscfriends.org/ocean-cay-life-tram-tour/",
+  "https://www.mscfriends.org/ocean-cay-snorkeling-adventure/",
+  "https://www.mscfriends.org/ocean-cay-kayak-explorer-tour/",
+  "https://www.mscfriends.org/ocean-cay-paddleboard-tour/",
+  "https://msccruisefan.com/ocean-cay-msc-marine-reserve/ocean-cay-excursions/snorkeling-underwater-experiences-at-ocean-cay-rentals-tours-and-snuba-explained/",
+  "https://msccruisefan.com/ocean-cay-msc-marine-reserve/ocean-cay-excursions/scenic-cruises-relaxed-experiences-at-ocean-cay/",
+  "https://en.wikipedia.org/wiki/Ocean_Cay",
+  "https://weather2travel.com/bahamas/bimini/december/",
+  "https://seatemperature.info/december/bimini-water-temperature.html"
+ ],
+ "researched": "2026-12-13"
+}
