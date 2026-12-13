@@ -45,3 +45,6 @@
 .sources { overflow-wrap: anywhere; }
 .sources ul, .sources .label { font-size: 0.8rem; color: var(--ink-soft); }
 .sources ul { padding-left: 1.1rem; }
+.go-links { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.go-links li { margin: 0.25rem 0; }
+.go-links a { color: var(--teal-strong); font-weight: 600; }

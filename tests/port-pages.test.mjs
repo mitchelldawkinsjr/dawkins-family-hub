@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { renderPortPage, weatherFor, portDays, FORECAST_DAYS, etTime, minutesOf, topPick } from "../scripts/build-port-pages.mjs";
+import { renderPortPage, weatherFor, portDays, FORECAST_DAYS, etTime, minutesOf, topPick, safeLinks, LINK_HOSTS } from "../scripts/build-port-pages.mjs";
 import { TRIP } from "../web/hub/trip.js";
 
 const PORT = {
@@ -54,7 +54,12 @@ test("built port pages: local assets only, flags present, no booking details", a
   const dir = new URL("../web/hub/ports/", import.meta.url);
   for (const f of (await readdir(dir)).filter((n) => n.endsWith(".html"))) {
     const html = await readFile(new URL(f, dir), "utf8");
-    assert.doesNotMatch(html, /(src|href)="https?:/, f);
+    assert.doesNotMatch(html, /src="https?:/, f);
+    for (const [, href] of html.matchAll(/href="(https?:[^"]+)"/g)) {
+      const u = new URL(href.replace(/&amp;/g, "&"));
+      assert.equal(u.protocol, "https:", `${f}: ${href}`);
+      assert.ok(LINK_HOSTS.includes(u.hostname), `${f}: outside link ${u.hostname} not allowed`);
+    }
     assert.doesNotMatch(html, /booking (number|no\.?|ref)|reservation number|Cabin \d/i, f);
     for (const [, src] of html.matchAll(/src="(flags\/[a-z]+\.svg)"/g)) await readFile(new URL(src, dir));
     assert.match(html, /Typical weather|Forecast ·/, f);
@@ -106,4 +111,22 @@ test("layout: at-a-glance card first (times, all aboard, weather, top pick), the
     const port = JSON.parse(await readFile(new URL(`../data/ports/${f}.json`, import.meta.url), "utf8"));
     assert.ok(topPick({ slug: f, ...port }), `${f} has a top pick`);
   }
+});
+
+test("port links: https on allowlisted hosts only, shown in the glance card", () => {
+  const links = [
+    { text: "Map", href: "https://www.google.com/maps/dir/?api=1&destination=X", note: "from where you are" },
+    { text: "Port", href: "https://www.portcanaveral.com/Cruise/directions-parking" },
+    { text: "Plain http", href: "http://www.google.com/maps" },
+    { text: "Other site", href: "https://evil.example.com/" },
+    { text: "Script", href: "javascript:alert(1)" },
+    { text: "Broken", href: "not a url" },
+  ];
+  assert.deepEqual(safeLinks(links).map((l) => l.text), ["Map", "Port"]);
+  const html = renderPortPage({ ...PORT, links }, TRIP, {});
+  const glance = html.slice(html.indexOf('class="card glance"'), html.indexOf("</section>"));
+  assert.match(glance, /Getting there &amp; parking/);
+  assert.match(glance, /href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;destination=X" rel="noopener noreferrer"/);
+  assert.doesNotMatch(html, /evil\.example|javascript:|http:\/\/www/);
+  assert.doesNotMatch(renderPortPage(PORT, TRIP, {}), /Getting there/, "no links, no section");
 });
