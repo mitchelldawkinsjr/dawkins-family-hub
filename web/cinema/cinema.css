@@ -66,3 +66,8 @@ dialog::backdrop { background: rgb(0 0 0 / .7); }
 footer { padding: 16px; opacity: .6; font-size: 13px; }
 @media (max-width: 600px) { header { position: static; } } /* a sticky header would eat a third of a phone screen */
 @media (max-width: 480px) { .grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } .show-poster { width: 90px; } }
+/* Family playlists: chips on the home page, read-only cards on the Playlists page. */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { color: var(--text); text-decoration: none; background: #1f6f3f; border: 1px solid #2e9a59; border-radius: 20px; padding: 8px 14px; font-weight: 600; }
+.lists-head { margin: 18px 0 8px; opacity: .8; }
+.plist.family { border-left: 4px solid #2e9a59; scroll-margin-top: 170px; }

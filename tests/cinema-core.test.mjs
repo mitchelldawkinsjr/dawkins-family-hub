@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addToPlaylist, buildIndex, canPlay, cleanPlaylists, continueWatching, filterTitles, parseEpisode,
+  addToPlaylist, buildIndex, canPlay, cleanPlaylists, continueWatching, familyLists, filterTitles, parseEpisode,
   pickRandom, progressOf, resumePoint, searchEpisodes, seasons,
 } from "../web/cinema/cinema-core.js";
 
@@ -93,4 +93,16 @@ test("playlists: add without duplicates, default name, junk from storage is drop
 test("canPlay: only formats a browser plays without transcoding", () => {
   assert.ok(canPlay("a/b.MP4") && canPlay("x.webm") && canPlay("x.m4v"));
   assert.ok(!canPlay("x.mkv") && !canPlay("x.avi"));
+});
+
+test("familyLists: playlists from library.js, in order, unknown files and junk dropped", () => {
+  const withLists = { ...lib, lists: [
+    { n: "Kids", f: ["h/Holiday/pool.mp4", "gone.mp4", "m/Moana (2016).mp4"] },
+    { n: "Nothing here", f: ["gone.mp4"] },
+    { n: 5, f: [] }, null, { n: "x", f: "nope" },
+  ] };
+  const lists = familyLists(withLists, buildIndex(withLists));
+  assert.deepEqual(lists.map((l) => [l.name, l.items.map((x) => x.ep.file)]), [["Kids", ["h/Holiday/pool.mp4", "m/Moana (2016).mp4"]]]);
+  assert.deepEqual(familyLists(lib, index), []);
+  assert.deepEqual(familyLists(undefined, index), []);
 });

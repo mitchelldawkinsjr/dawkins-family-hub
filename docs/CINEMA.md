@@ -2,10 +2,10 @@
 
 A static page that lists every movie and show on the USB drive. Movies are one tile each; a series
 is one tile that opens a show page (episodes grouped by season, per-episode progress, back button).
-It has a Continue watching row, playlists, filters (movies / shows / home videos, a show picker),
+It has a Continue watching row, family playlists (made with the library, see below), your own playlists, filters (movies / shows / home videos, a show picker),
 search that also finds single episodes, auto-play of the next episode (8 s "Up next" with Cancel)
 and a 🎲 Surprise me button (random pick from what's showing; on a show page, a random episode).
-Progress and playlists live in each browser's localStorage only: nothing is saved on the router.
+Progress and your own playlists live in each browser's localStorage only: nothing is saved on the router.
 Three ways to watch:
 
 - **▶ Play** in the page's player (MP4/M4V/WebM only; the router cannot transcode MKV/HEVC, so other files open in VLC).
@@ -41,6 +41,34 @@ node scripts/build-cinema.mjs --root /tmp/movies --out dist/cinema --posters dis
 Copy `dist/cinema/posters/` with the page files in step 3. Shrinking the posters uses macOS `sips`;
 on other systems they are copied at full size.
 
+**Rebuild without the drive.** To change only the page, playlists or blocklist, rebuild from the
+library.js already on the router; blocked folders are dropped again and posters are kept:
+
+```sh
+scp -O root@192.168.8.1:/www/cinema/library.js /tmp/old-library.js
+node scripts/build-cinema.mjs --from /tmp/old-library.js --out dist/cinema
+```
+
+## Family playlists
+
+`data/cinema-playlists.json` lists playlists that every device sees (the full page shows them as
+chips on Home and at the top of Playlists; the lite page lists them above the library). They are
+baked into `library.js` by every build, so a rebuild keeps them. Each item is either a title (all
+its episodes, in order; add ` (2016)` to pick one year) or a drive folder or file with a `/`
+(everything under it):
+
+```json
+{ "playlists": [
+  { "name": "Family movie night", "items": ["Moana (2016)", "Encanto"] },
+  { "name": "Our videos", "items": ["jellyfin-media/home-videos/Some folder"] }
+] }
+```
+
+The build prints how many videos each list got and warns about items that matched nothing. Blocked
+folders can never get into a playlist. This repo is public, so keep family names and private folder
+names out of it: put such lists in a file kept off git and add it with `--playlists <file>`
+(repeatable; added to the repo's lists).
+
 ## 2. Test before installing (dev machine on the Beryl Wi-Fi)
 
 ```sh
@@ -63,7 +91,8 @@ Then:
 ```sh
 ssh root@192.168.8.1 'mkdir -p /www/cinema && ln -sfn /tmp/mountd/disk1_part1 /www/cinema/media'
 scp -O -r dist/cinema/index.html dist/cinema/library.js dist/cinema/cinema.js dist/cinema/cinema-core.js \
-  dist/cinema/cinema.css dist/cinema/posters root@192.168.8.1:/www/cinema/
+  dist/cinema/cinema.css dist/cinema/lite.html dist/cinema/lite.js dist/cinema/lite.css dist/cinema/posters \
+  root@192.168.8.1:/www/cinema/
 ```
 
 Open `http://192.168.8.1/cinema/`. Check that the page works offline (WAN unplugged), that it is

@@ -39,6 +39,28 @@
     });
   }
 
+  // Family playlists baked into library.js ({ n, f }) -> [{ name, items: [{ title, ep }] }]; unknown files dropped.
+  function buildLists(lib, byFile) {
+    var raw = (lib && lib.lists) || [];
+    if (Object.prototype.toString.call(raw) !== "[object Array]") return [];
+    var out = [];
+    raw.forEach(function (l) {
+      if (!l || typeof l.n !== "string" || Object.prototype.toString.call(l.f) !== "[object Array]") return;
+      var items = [];
+      l.f.forEach(function (f) { if (byFile[f]) items.push(byFile[f]); });
+      if (items.length) out.push({ name: l.n, items: items });
+    });
+    return out;
+  }
+
+  function indexFiles(titles) {
+    var byFile = {};
+    titles.forEach(function (t) {
+      t.episodes.forEach(function (e) { byFile[e.file] = { title: t, ep: e }; });
+    });
+    return byFile;
+  }
+
   function seasons(title) {
     var groups = {};
     var keys = [];
@@ -91,7 +113,8 @@
   }
 
   root.CinemaLite = {
-    parseEpisode: parseEpisode, buildTitles: buildTitles, seasons: seasons, progressOf: progressOf,
+    parseEpisode: parseEpisode, buildTitles: buildTitles, buildLists: buildLists, indexFiles: indexFiles,
+    seasons: seasons, progressOf: progressOf,
     filterTitles: filterTitles, encodePath: encodePath, mediaUrl: mediaUrl, posterUrl: posterUrl,
     canPlay: canPlay, clock: clock
   };
@@ -102,10 +125,8 @@
   // ---- Page ----
 
   var titles = buildTitles(root.CINEMA);
-  var byFile = {};
-  titles.forEach(function (t) {
-    t.episodes.forEach(function (e) { byFile[e.file] = { title: t, ep: e }; });
-  });
+  var byFile = indexFiles(titles);
+  var lists = buildLists(root.CINEMA, byFile);
 
   var state = { type: "all", q: "", shown: PAGE };
   var playing = null;
@@ -181,11 +202,38 @@
     $("continue").hidden = !rows.length;
     rows.forEach(function (f) {
       var hit = byFile[f];
-      var label = hit.title.episodes.length > 1 ? hit.title.title + " · " + hit.ep.label : hit.title.title;
-      var b = el("button", "row-btn", "▶ " + label + " (" + clock(all[f].t) + ")");
+      var b = el("button", "row-btn", "▶ " + itemName(hit) + " (" + clock(all[f].t) + ")");
       b.type = "button";
       b.addEventListener("click", function () { openTitle(hit.title.id, hit.ep); });
       list.appendChild(el("li")).appendChild(b);
+    });
+  }
+
+  function itemName(hit) {
+    return hit.title.episodes.length > 1 ? hit.title.title + " · " + hit.ep.label : hit.title.title;
+  }
+
+  function drawPlaylists() {
+    var box = $("playlist-list");
+    clear(box);
+    $("playlists").hidden = !lists.length;
+    lists.forEach(function (l, i) {
+      var a = el("a", "row-btn", "▶ " + l.name + " (" + l.items.length + ")");
+      a.href = "#p" + i;
+      box.appendChild(el("li")).appendChild(a);
+    });
+  }
+
+  // Playlist page: Play all, or start from any video and carry on down the list.
+  function drawList(i) {
+    var l = lists[i];
+    $("plist-name").textContent = l.name + " · " + l.items.length;
+    var box = $("plist-items");
+    clear(box);
+    var all = readProgress();
+    l.items.forEach(function (hit, n) {
+      var st = progressOf(all[hit.ep.file]);
+      box.appendChild(epButton(hit.title, hit.ep, itemName(hit) + (st.done ? " ✓" : ""), st, l.items.slice(n + 1)));
     });
   }
 
@@ -240,12 +288,12 @@
     });
   }
 
-  function epButton(t, e, text, st) {
+  function epButton(t, e, text, st, queue) {
     var wrap = el("div", "ep" + (st.done ? " done" : ""));
     if (canPlay(e.file)) {
       var b = el("button", "row-btn", text);
       b.type = "button";
-      b.addEventListener("click", function () { play(t, e); });
+      b.addEventListener("click", function () { play(t, e, queue); });
       wrap.appendChild(b);
     } else {
       // MKV and friends: Safari can't play them; hand over to VLC.
@@ -259,14 +307,22 @@
   // Player: an inline <video> (no <dialog> on old Safari), resumes and saves to the shared progress.
   var video = $("video");
 
-  function nextEpisode() {
+  // What plays next: the playlist's next playable video, else the show's next episode.
+  function nextUp() {
     if (!playing) return null;
-    return playing.title.episodes[playing.ep.i + 1] || null;
+    if (playing.queue) {
+      for (var i = 0; i < playing.queue.length; i++) {
+        if (canPlay(playing.queue[i].ep.file)) return { title: playing.queue[i].title, ep: playing.queue[i].ep, queue: playing.queue.slice(i + 1) };
+      }
+      return null;
+    }
+    var n = playing.title.episodes[playing.ep.i + 1];
+    return n && canPlay(n.file) ? { title: playing.title, ep: n, queue: null } : null;
   }
 
-  function play(t, e) {
+  function play(t, e, queue) {
     saveProgress(true);
-    playing = { title: t, ep: e };
+    playing = { title: t, ep: e, queue: queue || null };
     var saved = readProgress()[e.file];
     var s = progressOf(saved);
     $("now").textContent = t.episodes.length > 1 ? t.title + " · " + e.label : t.title;
@@ -309,23 +365,29 @@
   video.addEventListener("pause", function () { saveProgress(true); });
   video.addEventListener("ended", function () {
     saveProgress(true);
-    var n = nextEpisode();
-    if (playing) drawTitle(playing.title);
-    if (!n || !canPlay(n.file)) return;
+    var n = nextUp();
+    redraw();
+    if (!n) return;
     $("next").hidden = false;
-    $("next-name").textContent = n.label;
+    $("next-name").textContent = n.queue ? itemName(n) : n.ep.label;
   });
   $("next").addEventListener("click", function () {
-    var n = nextEpisode();
-    if (n) play(playing.title, n);
+    var n = nextUp();
+    if (n) play(n.title, n.ep, n.queue);
   });
   $("stop").addEventListener("click", function () {
-    var t = playing && playing.title;
     stop();
-    if (t && location.hash === "#t" + t.id) drawTitle(t);
+    redraw();
   });
 
-  // Routing: "" = home, "#t12" = title 12.
+  // Redraw the title or playlist page that is open, so ticks and % stay current.
+  function redraw() {
+    var m = /^#([tp])(\d+)$/.exec(location.hash);
+    if (m && m[1] === "t" && titles[Number(m[2])]) drawTitle(titles[Number(m[2])]);
+    if (m && m[1] === "p" && lists[Number(m[2])]) drawList(Number(m[2]));
+  }
+
+  // Routing: "" = home, "#t12" = title 12, "#p0" = playlist 0.
   function openTitle(id, ep) {
     if (location.hash !== "#t" + id) location.hash = "#t" + id;
     else route();
@@ -335,13 +397,20 @@
   function route() {
     var m = /^#t(\d+)$/.exec(location.hash);
     var t = m && titles[Number(m[1])];
-    $("home").hidden = !!t;
+    var pm = /^#p(\d+)$/.exec(location.hash);
+    var pi = pm && lists[Number(pm[1])] ? Number(pm[1]) : -1;
+    $("home").hidden = !!t || pi >= 0;
     $("title").hidden = !t;
+    $("plist").hidden = pi < 0;
     if (t) {
       drawTitle(t);
       root.scrollTo(0, 0);
+    } else if (pi >= 0) {
+      drawList(pi);
+      root.scrollTo(0, 0);
     } else {
       if (playing) stop();
+      drawPlaylists();
       drawContinue();
       drawGrid();
     }
@@ -364,6 +433,19 @@
   $("back").addEventListener("click", function () {
     if (playing) stop();
     location.hash = "";
+  });
+  $("plist-back").addEventListener("click", function () {
+    if (playing) stop();
+    location.hash = "";
+  });
+  $("plist-play").addEventListener("click", function () {
+    var m = /^#p(\d+)$/.exec(location.hash);
+    var l = m && lists[Number(m[1])];
+    if (!l) return;
+    for (var i = 0; i < l.items.length; i++) {
+      if (canPlay(l.items[i].ep.file)) return play(l.items[i].title, l.items[i].ep, l.items.slice(i + 1));
+    }
+    root.location.href = "vlc://" + absUrl(mediaUrl(l.items[0].ep.file)); // nothing Safari can play: VLC takes the first
   });
   root.addEventListener("hashchange", route);
   root.addEventListener("pagehide", function () { saveProgress(true); });

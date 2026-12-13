@@ -113,6 +113,15 @@ export function addToPlaylist(lists, name, file) {
   return clean;
 }
 
+/** Family playlists baked into library.js ({ n, f }): [{ name, items: [{ title, ep }] }], unknown files dropped. */
+export function familyLists(lib, index) {
+  const raw = Array.isArray(lib?.lists) ? lib.lists : [];
+  return raw
+    .filter((l) => l && typeof l.n === "string" && Array.isArray(l.f))
+    .map((l) => ({ name: l.n, items: l.f.map((f) => index.byFile.get(f)).filter(Boolean) }))
+    .filter((l) => l.items.length);
+}
+
 export function cleanPlaylists(lists) {
   return Array.isArray(lists)
     ? lists.filter((l) => l && typeof l.name === "string" && Array.isArray(l.files))
