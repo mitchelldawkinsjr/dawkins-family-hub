@@ -36,6 +36,13 @@ family-organization map (packing checklists and one-way notices) is in
 [../docs/README.md](../docs/README.md#travel-m2--family-organization), and its
 suites run through the same `npm test` entry point.
 
+`web/travel-release.mjs` is the travel M3 release manifest. It covers exactly
+the PWA files the travel service serves plus the runtime service modules, checks
+the service-worker precache, scans the shipped text for secret material, and can
+run the read-only preflight against a candidate origin. It never deploys or
+writes inside the repository unless `--write` names a path. See
+[../docs/travel/release-acceptance.md](../docs/travel/release-acceptance.md).
+
 ## Run it
 
 ```sh
@@ -514,7 +521,10 @@ node --test tests/ws3-network/*.test.js
 node --test tests/ws4-wireguard/*.test.js
 node --test tests/ws5-family/*.test.js
 node --test tests/ws6-release/*.test.js
+node web/travel-release.mjs --check
+node --test tests/ws7-release/*.test.mjs
 node tests/ws6-release/demo.mjs --check
+node tests/ws7-release/demo.mjs --check
 npm test
 npm run build
 ```

@@ -47,6 +47,7 @@ shell; see [Travel M2 — family organization](#travel-m2--family-organization).
 | Travel companion architecture (V2 WS1, separate service) | [travel/architecture.md](travel/architecture.md) |
 | Travel companion threat model | [travel/threat-model.md](travel/threat-model.md) |
 | Travel companion offline/HTTPS deployment decision | [travel/pwa-offline-deployment.md](travel/pwa-offline-deployment.md) |
+| Travel companion release acceptance (V2 M3 WS7) | [travel/release-acceptance.md](travel/release-acceptance.md) |
 
 ## Repository indexes and process
 
@@ -135,6 +136,43 @@ shared `authorizeMutation()`), [../server/travel/cli.mjs](../server/travel/cli.m
 [../web/travel/lib/sync-client.js](../web/travel/lib/sync-client.js) and the
 V2 WS1/travel M1 test harnesses. No route, bind, configuration value,
 dependency, storage key or schema migration is added.
+
+## Travel M3 — release acceptance
+
+V2 M3 WS7 is the integration and release-acceptance gate for the travel M1 and
+M2 streams. It adds no product feature, route, bind, configuration value,
+dependency or storage key. It ships a read-only release manifest, a
+service-worker/precache agreement check, the read-only preflight and a real
+online/offline acceptance demo.
+
+| Stream | Scope | Release surface | Test suite |
+| --- | --- | --- | --- |
+| WS7 | Manifest of the exact served PWA plus runtime service, precache check, secret scan, preflight, cross-stream online/offline acceptance | [travel-release.mjs](../web/travel-release.mjs), [travel/release-acceptance.md](travel/release-acceptance.md) | [tests/ws7-release](../tests/ws7-release) |
+
+Added by WS7:
+
+- [travel/release-acceptance.md](travel/release-acceptance.md) — release scope,
+  manifest/preflight contract, automated acceptance matrix and owner-gated
+  hardware/rollback checklist
+- [../web/travel-release.mjs](../web/travel-release.mjs) — read-only manifest and
+  verification: SHA-256 per file, deterministic release id, served-set and
+  precache agreement, secret scan, optional origin preflight
+- [../tests/ws7-release/release.test.mjs](../tests/ws7-release/release.test.mjs)
+- [../tests/ws7-release/integration.test.mjs](../tests/ws7-release/integration.test.mjs)
+- [../tests/ws7-release/demo.mjs](../tests/ws7-release/demo.mjs)
+- Fixtures: [../tests/ws7-release/fixtures.mjs](../tests/ws7-release/fixtures.mjs),
+  [../tests/ws7-release/helpers/env.mjs](../tests/ws7-release/helpers/env.mjs)
+
+Extended by WS7: [../.github/workflows/ci.yml](../.github/workflows/ci.yml) runs
+the release demo after `npm test` and `npm run build`.
+
+Reused without edits: [../server/travel/app.mjs](../server/travel/app.mjs) (its
+exported `staticRouteAllowlist` is the release's served-set source),
+[../server/travel/preflight.mjs](../server/travel/preflight.mjs) (read-only
+`checkOrigin`), [../web/travel/sw.js](../web/travel/sw.js) (its `PRECACHE_URLS`
+is the shell source), the reference service, the browser entry point and every
+V2 M1/M2 test harness. No route, bind, configuration value or schema migration
+is added.
 
 ## Router M1–M3 wiring footprint
 
@@ -464,7 +502,8 @@ own list in [Travel M1 — surfaces that do not apply](#travel-m1--surfaces-that
 
 `npm test` runs `node --test`, which discovers every `*.test.js` and
 `*.test.mjs` under `tests/`, including the four router browser suites, the WS6
-release suite, the V2 WS1 travel suite and the four travel M1 suites. The shared
+release suite, the V2 WS1 travel suite, the four travel M1 suites, the travel M2
+packing/notices suite and the travel M3 release suite. The shared
 index is guarded by [../tests/m1-index.test.js](../tests/m1-index.test.js) for
 the router M1 and by
 [../tests/travel/m1-wiring.test.mjs](../tests/travel/m1-wiring.test.mjs) for
@@ -483,7 +522,10 @@ node --test tests/ws3-offline/*.test.mjs
 node --test tests/ws4-safety/*.test.mjs
 node --test tests/ws6-starlink/*.test.mjs
 node --test tests/ws5-packing/*.test.mjs
+node web/travel-release.mjs --check
+node --test tests/ws7-release/*.test.mjs
 node tests/ws6-release/demo.mjs --check
+node tests/ws7-release/demo.mjs --check
 npm test
 npm run build
 ```
