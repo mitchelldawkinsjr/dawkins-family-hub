@@ -3,6 +3,7 @@
  "country": "The Bahamas",
  "flagCountry": "Bahamas",
  "intro": "Ocean Cay is MSC's own private island, about 20 miles south of Bimini: white sand, turquoise water and a big striped lighthouse. The ship docks right at the island, so you just walk off. Lunch is included, and the calm lagoon beaches suit little swimmers best.",
+ "topPick": "South Beach",
  "dock": {
   "name": "Ocean Cay pier",
   "whereShipDocks": "The ship ties up alongside the island's own pier. No tender boats. Usually only one ship is in port per day.",

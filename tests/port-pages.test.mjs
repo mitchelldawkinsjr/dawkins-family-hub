@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { renderPortPage, weatherFor, portDays, FORECAST_DAYS, etTime, minutesOf } from "../scripts/build-port-pages.mjs";
+import { renderPortPage, weatherFor, portDays, FORECAST_DAYS, etTime, minutesOf, topPick } from "../scripts/build-port-pages.mjs";
 import { TRIP } from "../web/hub/trip.js";
 
 const PORT = {
@@ -17,6 +17,7 @@ const PORT = {
   sources: ["https://example.com/a"], researched: "2026-12-13",
 };
 const DAY = TRIP.days.find((d) => d.port === "nassau");
+const text = (html) => html.replace(/<[^>]+>/g, "");
 
 test("every port day in the trip plan names a page, and each page is in the repo", async () => {
   const slugs = [...new Set(TRIP.days.filter((d) => d.port).map((d) => d.port))].sort();
@@ -33,7 +34,7 @@ test("a forecast shows only when taken close enough to the day; otherwise typica
   const far = { nassau: { asOf: "2026-12-01", days: close.nassau.days } };
   assert.ok(FORECAST_DAYS < 19);
   assert.equal(weatherFor(PORT, DAY, far).kind, "typical");
-  assert.match(renderPortPage(PORT, TRIP, close), /Weather forecast[\s\S]*taken Sunday, December 13/);
+  assert.match(renderPortPage(PORT, TRIP, close), /Forecast · Sunday, December 20[\s\S]*taken Sunday, December 13/);
   assert.match(renderPortPage(PORT, TRIP, {}), /Typical weather[\s\S]*not a forecast/);
 });
 
@@ -46,8 +47,7 @@ test("port page: escaped, local flag, kid-fit badges, back to the trip plan, not
   assert.match(html, /href="\.\.\/index\.html#plan"/);
   assert.doesNotMatch(html, /(src|href)="https?:/);
   assert.doesNotMatch(html, /<script[^>]+src=/);
-  assert.match(html, /<details class="sources"><summary>Sources<\/summary>[\s\S]*example\.com\/a[\s\S]*<\/details>/, "sources tucked in a closed accordion");
-  assert.doesNotMatch(html, /<details class="sources" open/);
+  assert.match(html, /<details class="card fold sources"><summary><h3>📚 Sources<\/h3><\/summary>[\s\S]*example\.com\/a[\s\S]*<\/details>/, "sources tucked in a closed accordion");
 });
 
 test("built port pages: local assets only, flags present, no booking details", async () => {
@@ -57,7 +57,7 @@ test("built port pages: local assets only, flags present, no booking details", a
     assert.doesNotMatch(html, /(src|href)="https?:/, f);
     assert.doesNotMatch(html, /booking (number|no\.?|ref)|reservation number|Cabin \d/i, f);
     for (const [, src] of html.matchAll(/src="(flags\/[a-z]+\.svg)"/g)) await readFile(new URL(src, dir));
-    assert.match(html, /Typical weather|Weather forecast/, f);
+    assert.match(html, /Typical weather|Forecast ·/, f);
   }
 });
 
@@ -73,14 +73,37 @@ test("times: Eastern, 24-hour; ports ahead of Eastern also show local time and s
   const dir = new URL("../web/hub/ports/", import.meta.url);
   const pp = await readFile(new URL("puerto-plata.html", dir), "utf8");
   assert.match(pp, /Local time in Puerto Plata is one hour ahead of Eastern/);
-  assert.match(pp, /07:00 ET \(08:00 local\) Arrive Puerto Plata/);
-  assert.match(pp, /16:00 ET \(17:00 local\) Ship departs Puerto Plata/);
+  const ppText = text(pp);
+  assert.match(ppText, /07:00 ET \(08:00 local\) Arrive Puerto Plata/);
+  assert.match(ppText, /16:00 ET \(17:00 local\) Ship departs Puerto Plata/);
   assert.match(pp, /Sunrise 06:13 ET \(07:13 local\) · sunset 17:10 ET \(18:10 local\)/);
   const nassau = await readFile(new URL("nassau.html", dir), "utf8");
   assert.match(nassau, /Times are Eastern \(ET\), 24-hour/);
-  assert.match(nassau, /09:00 ET Arrive Nassau/);
+  assert.match(text(nassau), /09:00 ET Arrive Nassau/);
   for (const f of (await readdir(dir)).filter((n) => n.endsWith(".html"))) {
     const html = await readFile(new URL(f, dir), "utf8");
-    assert.doesNotMatch(html.replace(/<details class="sources">[\s\S]*<\/details>/, ""), /(Sunrise|sunset|Arrive|departs)[^<]{0,20}\b\d{1,2}:\d{2} ?[AP]M/i, f);
+    assert.doesNotMatch(text(html.replace(/<details class="card fold sources">[\s\S]*<\/details>/, "")), /(Sunrise|sunset|Arrive|departs)[^<]{0,20}\b\d{1,2}:\d{2} ?[AP]M/i, f);
+  }
+});
+
+test("layout: at-a-glance card first (times, all aboard, weather, top pick), then closed sections", async () => {
+  const html = renderPortPage({ ...PORT, topPick: "Junkanoo Beach" }, TRIP, {});
+  const glance = html.slice(html.indexOf('class="card glance"'), html.indexOf("</section>", html.indexOf('class="card glance"')));
+  assert.match(text(glance), /09:00 ET Arrive Nassau/);
+  assert.match(text(glance), /18:00 ET Ship departs Nassau/);
+  assert.match(glance, /All aboard: check the ship's daily program/);
+  assert.match(glance, /Typically highs about 79°F/);
+  assert.match(text(glance), /Top pick for young kids\s*Junkanoo Beach/);
+  assert.ok(html.indexOf("glance") < html.indexOf("<details"), "glance card comes before the sections");
+  const folds = [...html.matchAll(/<details([^>]*)><summary><h3>([^<]+)<\/h3>/g)];
+  assert.deepEqual(folds.map((m) => m[2]), ["👀 Sights &amp; things to do", "🎟️ MSC shore excursions", "🧭 Tips", "🌤️ Weather", "🤓 Fun facts", "📚 Sources"]);
+  for (const [, attrs] of folds) assert.doesNotMatch(attrs, /\bopen\b/, "closed by default");
+  assert.doesNotMatch(html, /<script[^>]*>[^<]*(details|toggle|addEventListener)/, "no script drives the sections");
+  for (const bit of ["Straw Market", "Junkanoo Beach", "Atlantis Aquaventure", "Bring sun hats", "Nassau Cruise Port", "BSD = USD", "Beaches", "Pigs swim", "example.com/a"]) assert.ok(html.includes(bit), bit);
+  assert.match(text(renderPortPage({ ...PORT, topPick: "Junkanoo Beach" }, { days: [{ ...DAY, allAboard: "17:30" }] }, {})), /All aboard 17:30 ET/);
+  assert.throws(() => topPick({ ...PORT, topPick: "Nowhere" }), /not in nearDock/);
+  for (const f of ["port-canaveral", "nassau", "ocean-cay", "puerto-plata"]) {
+    const port = JSON.parse(await readFile(new URL(`../data/ports/${f}.json`, import.meta.url), "utf8"));
+    assert.ok(topPick({ slug: f, ...port }), `${f} has a top pick`);
   }
 });
