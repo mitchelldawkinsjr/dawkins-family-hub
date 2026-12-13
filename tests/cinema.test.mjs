@@ -250,8 +250,11 @@ test("the playlist definitions in the repo parse and stay inside the library", a
       assert.equal(typeof item, "string");
       assert.ok(!/MDII Birth VIdeos/i.test(item), "no birth videos in a playlist");
       assert.ok(!item.includes("..") && !item.startsWith("/"), item);
+      // The repo is public: home videos and imports (family names) go in a private --playlists file.
+      assert.ok(!item.includes("/") || /^jellyfin-media\/(movies|tv)\//.test(item), `only movies and shows here: ${item}`);
     }
   }
+  assert.equal(new Set(defs.map((d) => d.name)).size, defs.length, "playlist names are unique");
 });
 
 test("both pages have a place for the family playlists", async () => {
