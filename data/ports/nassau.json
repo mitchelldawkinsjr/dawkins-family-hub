@@ -3,6 +3,7 @@
  "country": "The Bahamas",
  "flagCountry": "Bahamas",
  "intro": "Nassau is the colorful capital of The Bahamas, and the ship docks right in the middle of town. You can walk to the Straw Market, a pirate museum and a town beach, or hop on a boat to an island beach day. It's a Sunday, so some shops open late and close early.",
+ "topPick": "Blue Lagoon Island",
  "dock": {
   "name": "Nassau Cruise Port (Prince George Wharf)",
   "whereShipDocks": "One of 6 berths at Prince George Wharf, downtown. No tender boats. Every berth leads to the same terminal and Arrivals Plaza (shops, Junkanoo Museum, taxi stand, ferry). Ask the gangway crew which berth you're on.",

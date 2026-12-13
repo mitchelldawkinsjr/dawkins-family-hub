@@ -68,22 +68,22 @@ function weatherCard(port, day, forecast) {
   const sunLine = sun?.sunrise && sun?.sunset ? `<p>Sunrise ${esc(etTime(port, sun.sunrise))} · sunset ${esc(etTime(port, sun.sunset))}</p>` : "";
   const when = `${nice(day.date)}`;
   if (w.kind === "forecast") {
-    return `<section class="card wx">
-  <h3>🌤️ Weather forecast · ${esc(when)}</h3>
+    return `<div class="wx">
+  <h4>Forecast · ${esc(when)}</h4>
   <p class="wx-big">${esc(w.sky)} · ${Math.round(w.hiF)}°F / ${Math.round(w.loF)}°F <small>(${Math.round((w.hiF - 32) * 5 / 9)}°C / ${Math.round((w.loF - 32) * 5 / 9)}°C)</small></p>
   <p>Chance of rain ${esc(w.rainPct)}% · wind up to ${Math.round(w.wind)} mph · UV ${esc(Math.round(w.uv))}</p>
   ${sunLine}
   <p class="label">Forecast from Open-Meteo, taken ${esc(nice(w.asOf))}. Forecasts change: check the ship's daily program on the day.</p>
-</section>`;
+</div>`;
   }
-  return `<section class="card wx">
-  <h3>🌤️ Typical weather · ${esc(w.month || "December")}</h3>
+  return `<div class="wx">
+  <h4>Typical weather · ${esc(w.month || "December")}</h4>
   <p class="wx-big">Highs about ${esc(w.highF)}°F, lows about ${esc(w.lowF)}°F <small>(${esc(w.highC)}°C / ${esc(w.lowC)}°C)</small></p>
   ${w.seaTempF ? `<p>Sea about ${esc(w.seaTempF)}°F${w.rainyDays ? ` · rain: ${esc(w.rainyDays)}` : ""}</p>` : w.rainyDays ? `<p>Rain: ${esc(w.rainyDays)}</p>` : ""}
   ${sunLine}
   ${w.notes ? `<p>${esc(w.notes)}</p>` : ""}
   <p class="label">Typical weather for this time of year, not a forecast: ${esc(nice(day.date))} was too far ahead to forecast when this page was made.</p>
-</section>`;
+</div>`;
 }
 
 function tzNote(port) {
@@ -93,18 +93,40 @@ function tzNote(port) {
   return `<p class="tz tz-ahead">🕐 Local time in ${esc(port.port)} is ${hrs} ahead of Eastern. Times on this page are Eastern (ET), 24-hour, with the local time in brackets. Times written inside the descriptions below (like opening hours) are local time.</p>`;
 }
 
+/** One line of weather for the at-a-glance card; the full card is in the Weather section. */
+function weatherLine(port, day, forecast) {
+  const w = weatherFor(port, day, forecast);
+  return w.kind === "forecast"
+    ? `${w.sky} · ${Math.round(w.hiF)}°F / ${Math.round(w.loF)}°F · rain ${w.rainPct}% (forecast)`
+    : `Typically highs about ${w.highF}°F, lows about ${w.lowF}°F (not a forecast)`;
+}
+
+/** The place named by port.topPick, from the near-the-ship or family-beach lists. */
+export function topPick(port) {
+  if (!port.topPick) return null;
+  const p = [...(port.nearDock || []), ...(port.familyBeaches || [])].find((x) => x.name === port.topPick);
+  if (!p) throw new Error(`${port.slug}: topPick "${port.topPick}" is not in nearDock or familyBeaches`);
+  return p;
+}
+
 export function renderPortPage(port, trip, forecast) {
   const days = portDays(trip, port.slug);
   const flag = FLAGS[port.flagCountry];
-  const when = days.map((d) => {
-    const times = (d.events || []).map(([t, what]) => `${etTime(port, t)} ${what}`).join(" · ");
-    return `<li><strong>${esc(nice(d.date))}</strong> · ${esc(d.title)}${times ? `<br><small>${esc(times)}</small>` : ""}</li>`;
+  const pick = topPick(port);
+  const glanceDays = days.map((d) => {
+    const times = (d.events || []).map(([t, what]) => `<li><strong>${esc(etTime(port, t))}</strong> ${esc(what)}</li>`);
+    if (d.depart) times.push(`<li>⏱ ${d.allAboard ? `<strong>All aboard ${esc(etTime(port, d.allAboard))}</strong>` : "All aboard: check the ship's daily program"}</li>`);
+    return `<div class="glance-day"><h4>${esc(nice(d.date))}</h4><p class="label">${esc(d.title)}</p><ul class="times">${times.join("")}</ul><p>🌤️ ${esc(weatherLine(port, d, forecast))}</p></div>`;
   }).join("");
   const exc = (port.mscExcursions || []).map((e) => {
     const [label, cls] = FIT[e.kidFit] || ["Check age limits", "fit-ok"];
     return `<li><strong>${esc(e.name)}</strong>${e.duration ? ` <span class="dist">⏱ ${esc(e.duration)}</span>` : ""}<br>${esc(e.what)}<span class="fit ${cls}">${label}${e.kidNote ? ` · ${esc(e.kidNote)}` : ""}</span></li>`;
   }).join("");
-  const section = (title, body) => (body ? `<section class="card"><h3>${title}</h3>${body}</section>` : "");
+  const sub = (title, body) => (body ? `<h4>${title}</h4>${body}` : "");
+  // Closed by default; details/summary needs no script.
+  const fold = (title, body) => (body ? `<details class="card fold"><summary><h3>${title}</h3></summary>${body}</details>` : "");
+  const dock = port.dock ? `<p><strong>${esc(port.dock.name)}</strong></p><p>${esc(port.dock.whereShipDocks)}</p>${port.dock.walkToTown ? `<p>${esc(port.dock.walkToTown)}</p>` : ""}` : "";
+  const basics = port.basics?.length ? `<dl class="basics">${port.basics.map((b) => `<dt>${esc(b.label)}</dt><dd>${esc(b.text)}</dd>`).join("")}</dl>` : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -127,20 +149,19 @@ export function renderPortPage(port, trip, forecast) {
       ${flag ? `<img class="flag" src="flags/${flag}.svg" alt="Flag of ${esc(port.flagCountry)}" width="96" height="64">` : ""}
       <div><h2 class="page-title">${esc(port.port)}</h2><p class="country">${esc(port.country)}</p></div>
     </div>
-    <ul class="when">${when}</ul>
-    ${tzNote(port)}
+    <section class="card glance">
+      <h3>At a glance</h3>
+      ${tzNote(port)}
+      ${glanceDays}
+      ${pick ? `<div class="pick"><h4>⭐ Top pick for young kids</h4><p><strong>${esc(pick.name)}</strong>${pick.distance ? ` <span class="dist">📍 ${esc(pick.distance)}</span>` : ""}</p>${pick.kids ? `<p>${esc(pick.kids)}</p>` : ""}</div>` : ""}
+    </section>
     <p class="intro">${esc(port.intro)}</p>
-    ${days.map((d) => weatherCard(port, d, forecast)).join("\n")}
-    ${section("🚢 Where the ship docks", port.dock ? `<p><strong>${esc(port.dock.name)}</strong></p><p>${esc(port.dock.whereShipDocks)}</p>${port.dock.walkToTown ? `<p>${esc(port.dock.walkToTown)}</p>` : ""}` : "")}
-    ${section("👨‍👩‍👧‍👦 With little ones", list(port.withLittleOnes, esc))}
-    ${section("🚶 Near the ship", list(port.nearDock, place))}
-    ${section("🏖️ Family beaches", list(port.familyBeaches, place))}
-    ${section("👀 Sights to see", list(port.sights, place))}
-    ${section("🎟️ MSC shore excursions", exc ? `<ul class="plist">${exc}</ul>${port.mscExcursionsNote ? `<p class="label">${esc(port.mscExcursionsNote)}</p>` : ""}` : "")}
-    ${section("⭐ Popular for", list(port.popularFor, esc))}
-    ${section("🤓 Fun facts", list(port.funFacts, esc))}
-    ${section("ℹ️ Good to know", port.basics?.length ? `<dl class="basics">${port.basics.map((b) => `<dt>${esc(b.label)}</dt><dd>${esc(b.text)}</dd>`).join("")}</dl>` : "")}
-    <details class="sources"><summary>Sources</summary><p class="label">Researched ${esc(port.researched || "")}. Details change: MSC's app and the ship's daily program have the final word.</p>
+    ${fold("👀 Sights &amp; things to do", sub("🚶 Near the ship", list(port.nearDock, place)) + sub("🏖️ Family beaches", list(port.familyBeaches, place)) + sub("🏛️ Sights to see", list(port.sights, place)))}
+    ${fold("🎟️ MSC shore excursions", exc ? `<ul class="plist">${exc}</ul>${port.mscExcursionsNote ? `<p class="label">${esc(port.mscExcursionsNote)}</p>` : ""}` : "")}
+    ${fold("🧭 Tips", sub("👨‍👩‍👧‍👦 With little ones", list(port.withLittleOnes, esc)) + sub("🚢 Where the ship docks", dock) + sub("ℹ️ Good to know", basics))}
+    ${fold("🌤️ Weather", days.map((d) => weatherCard(port, d, forecast)).join("\n"))}
+    ${fold("🤓 Fun facts", sub("⭐ Popular for", list(port.popularFor, esc)) + sub("🤓 Did you know?", list(port.funFacts, esc)))}
+    <details class="card fold sources"><summary><h3>📚 Sources</h3></summary><p class="label">Researched ${esc(port.researched || "")}. Details change: MSC's app and the ship's daily program have the final word.</p>
       <ul>${(port.sources || []).map((s) => `<li>${esc(s)}</li>`).join("")}</ul></details>
   </main>
 </body>
