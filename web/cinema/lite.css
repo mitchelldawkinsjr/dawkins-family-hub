@@ -35,3 +35,7 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: non
 #now { margin: 0 0 8px; font-weight: bold; }
 #player .controls { margin-top: 8px; }
 footer { margin-top: 24px; color: #a99fc4; font-size: 13px; }
+
+/* Family playlists */
+#playlist-list .row-btn { background: #3a3160; font-weight: bold; }
+#plist-items .ep { margin: 0; }

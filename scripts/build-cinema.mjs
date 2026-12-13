@@ -5,7 +5,12 @@
  *
  * Usage:
  *   node scripts/build-cinema.mjs --root <share mount> --out <dir>
- *     [--library jellyfin-media] [--posters <out>/posters.json] [--thumbs]
+ *     [--library jellyfin-media] [--posters <out>/posters.json] [--thumbs] [--playlists <file>]...
+ *   node scripts/build-cinema.mjs --from <old library.js> --out <dir> [--playlists <file>]...
+ *
+ * --from: rebuild from a library.js already made (no drive needed); the blocklist is applied again.
+ * Family playlists from data/cinema-playlists.json are baked into library.js; --playlists adds more
+ * definition files (repeatable), e.g. one kept off git for folders with names in them. See docs/CINEMA.md.
  *
  * --posters: { "<drive path>": { poster, title, year } } from export-jellyfin-posters.mjs (Jellyfin's clean names);
  * matched on the title's folder, then its first file. Otherwise poster.jpg/folder.jpg on the drive is used.
@@ -18,6 +23,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join, extname, basename, dirname } from "node:path";
 import { parseArgs } from "node:util";
+import { fileURLToPath } from "node:url";
 
 const execFileP = promisify(execFile);
 
@@ -120,12 +126,85 @@ export function libraryData(sections, generated) {
   return { generated, titles };
 }
 
+/** Read the data back out of a library.js made by renderLibrary. */
+export function parseLibrary(js) {
+  const m = String(js).match(/^\s*window\.CINEMA\s*=\s*([\s\S]*?);?\s*$/);
+  if (!m) throw new Error("not a library.js made by build-cinema");
+  const data = JSON.parse(m[1]);
+  if (!data || !Array.isArray(data.titles)) throw new Error("library.js has no titles");
+  return data;
+}
+
+/** A library.js rebuilt without the drive: blocked files (and their posters) dropped, titles left empty removed. */
+export function filterLibraryTitles(titles) {
+  return titles
+    .map((t) => ({ ...t, f: (t.f || []).filter((f) => typeof f === "string" && !isBlocked(f)) }))
+    .filter((t) => t.f.length)
+    .map((t) => (t.p && t.p.startsWith("media/") && isBlocked(t.p.slice(6)) ? { ...t, p: "" } : t));
+}
+
+const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Family playlists from definition files: { playlists: [{ name, items: [...] }] }.
+ * An item with a "/" is a drive folder or file: every file under it. Otherwise it is a title
+ * ("Moana", or "Moana (2016)" to pin the year), all of its episodes in order.
+ * Returns { lists: [{ n, f }], missing: [{ list, item }] }. Blocked files can never get in.
+ */
+export function resolvePlaylists(titles, defs) {
+  const lists = [];
+  const missing = [];
+  for (const def of defs) {
+    const name = String(def?.name ?? "").trim().slice(0, 60);
+    if (!name || !Array.isArray(def.items)) continue;
+    const files = [];
+    const add = (f) => !files.includes(f) && !isBlocked(f) && files.push(f);
+    for (const raw of def.items) {
+      const item = String(raw).trim();
+      let hits = [];
+      if (item.includes("/")) {
+        const prefix = item.replace(/\/+$/, "");
+        hits = titles.flatMap((t) => t.f.filter((f) => f === prefix || f.startsWith(`${prefix}/`)));
+      } else {
+        const m = item.match(/^(.*?)\s*\((\d{4})\)$/);
+        const want = norm(m ? m[1] : item);
+        const year = m ? m[2] : "";
+        hits = titles.filter((t) => norm(t.t) === want && (!year || t.y === year)).flatMap((t) => t.f);
+      }
+      if (!hits.length) missing.push({ list: name, item });
+      hits.forEach(add);
+    }
+    const existing = lists.find((l) => l.n === name);
+    if (existing) files.forEach((f) => !existing.f.includes(f) && existing.f.push(f));
+    else if (files.length) lists.push({ n: name, f: files });
+  }
+  return { lists, missing };
+}
+
+/** Playlist definitions from JSON files, in order. A missing default file means no playlists. */
+export async function loadPlaylistDefs(paths) {
+  const defs = [];
+  for (const p of paths) {
+    let text;
+    try {
+      text = await readFile(p, "utf8");
+    } catch (e) {
+      if (e.code === "ENOENT" && p === DEFAULT_PLAYLISTS) continue;
+      throw e;
+    }
+    const data = JSON.parse(text);
+    defs.push(...(Array.isArray(data) ? data : data.playlists || []));
+  }
+  return defs;
+}
+
 /** window.CINEMA = {...}; with "<" escaped so no name can close a script tag or start HTML. */
 export function renderLibrary(data) {
   return `window.CINEMA = ${JSON.stringify(data).replace(/</g, "\\u003c")};\n`;
 }
 
 const ASSETS = ["cinema.css", "cinema-core.js", "cinema.js"];
+const DEFAULT_PLAYLISTS = fileURLToPath(new URL("../data/cinema-playlists.json", import.meta.url));
 
 /** Lite page for old iPads (iOS 9-12): same library.js and media, ES5 script, no modules or <dialog>. */
 export function renderLitePage({ v = {}, generatedAt = "" } = {}) {
@@ -145,6 +224,7 @@ export function renderLitePage({ v = {}, generatedAt = "" } = {}) {
 </div>
 <div id="home">
   <input id="q" type="search" placeholder="Search titles" autocomplete="off" aria-label="Search titles">
+  <div id="playlists" hidden><h2>Playlists</h2><ul id="playlist-list" class="list"></ul></div>
   <div id="filters"></div>
   <div id="continue" hidden><h2>Continue watching</h2><ul id="continue-list" class="list"></ul></div>
   <h2>Library <small id="count"></small></h2>
@@ -156,6 +236,12 @@ export function renderLitePage({ v = {}, generatedAt = "" } = {}) {
   <button id="back" type="button" class="big ghost">← Back</button>
   <div id="title-head"></div>
   <div id="episodes"></div>
+</div>
+<div id="plist" hidden>
+  <button id="plist-back" type="button" class="big ghost">← Back</button>
+  <h2 id="plist-name"></h2>
+  <button id="plist-play" type="button" class="big">▶ Play all</button>
+  <div id="plist-items"></div>
 </div>
 <footer>Plays MP4 here and remembers where you stopped (shared with the full cinema page on this device). Other files open in VLC. Updated <span id="generated">${escapeHtml(generatedAt)}</span>.</footer>
 <script src="${tag("library.js")}"></script>
@@ -189,6 +275,7 @@ export function renderPage({ v = {}, generatedAt = "" } = {}) {
 <main>
   <div id="home">
     <section id="continue" hidden><h2>Continue watching</h2><div id="continue-row" class="row"></div></section>
+    <section id="family-lists" hidden><h2>Playlists</h2><div id="family-row" class="chips"></div></section>
     <section id="ep-results" hidden><h2>Episodes</h2><ul id="ep-list"></ul></section>
     <section><h2>Library <small id="count"></small></h2><div id="grid" class="grid"></div>
       <p id="empty" hidden>Nothing matches.</p></section>
@@ -260,24 +347,36 @@ async function main() {
       library: { type: "string", default: "jellyfin-media" },
       posters: { type: "string" },
       thumbs: { type: "boolean", default: false },
+      from: { type: "string" },
+      playlists: { type: "string", multiple: true },
     },
   });
-  if (!values.root || !values.out) {
-    console.error("usage: build-cinema.mjs --root <share mount> --out <dir> [--library ...] [--posters <out>/posters.json] [--thumbs]");
+  if ((!values.root && !values.from) || !values.out) {
+    console.error("usage: build-cinema.mjs (--root <share mount> | --from <library.js>) --out <dir> [--library ...] [--posters <out>/posters.json] [--thumbs] [--playlists <file>]...");
     process.exit(2);
   }
-  const sections = await scanLibrary(values.root, values.library);
-  if (values.posters) applyPosterMap(sections, JSON.parse(await readFile(values.posters, "utf8")));
-  for (const sec of sections) sec.items.sort((x, y) => x.title.localeCompare(y.title));
   await mkdir(values.out, { recursive: true });
-  if (values.thumbs) console.log(`Thumbnails made: ${await makeThumbs(sections, values.root, values.out)}`);
   const generatedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  let data;
+  if (values.from) {
+    data = { generated: generatedAt, titles: filterLibraryTitles(parseLibrary(await readFile(values.from, "utf8")).titles) };
+  } else {
+    const sections = await scanLibrary(values.root, values.library);
+    if (values.posters) applyPosterMap(sections, JSON.parse(await readFile(values.posters, "utf8")));
+    for (const sec of sections) sec.items.sort((x, y) => x.title.localeCompare(y.title));
+    if (values.thumbs) console.log(`Thumbnails made: ${await makeThumbs(sections, values.root, values.out)}`);
+    data = libraryData(sections, generatedAt);
+  }
+  const { lists, missing } = resolvePlaylists(data.titles, await loadPlaylistDefs([DEFAULT_PLAYLISTS, ...(values.playlists ?? [])]));
+  if (lists.length) data.lists = lists;
+  for (const l of lists) console.log(`Playlist "${l.n}": ${l.f.length} videos`);
+  for (const m of missing) console.warn(`Playlist "${m.list}": nothing matches "${m.item}"`);
   const v = {};
   const put = async (name, text) => {
     v[name] = createHash("sha1").update(text).digest("hex").slice(0, 10);
     await writeFile(join(values.out, name), text);
   };
-  await put("library.js", renderLibrary(libraryData(sections, generatedAt)));
+  await put("library.js", renderLibrary(data));
   await put("cinema-core.js", await readFile(new URL("../web/cinema/cinema-core.js", import.meta.url), "utf8"));
   await put("cinema.css", await readFile(new URL("../web/cinema/cinema.css", import.meta.url), "utf8"));
   // Tag the core import too, so a new core is never mixed with a cached old one.
@@ -287,8 +386,8 @@ async function main() {
   await put("lite.css", await readFile(new URL("../web/cinema/lite.css", import.meta.url), "utf8"));
   await put("lite.js", await readFile(new URL("../web/cinema/lite.js", import.meta.url), "utf8"));
   await writeFile(join(values.out, "lite.html"), renderLitePage({ v, generatedAt }));
-  const n = sections.reduce((t, s) => t + s.items.length, 0);
-  console.log(`Wrote ${values.out}: index.html, lite.html, library.js, lite.js, lite.css, ${ASSETS.join(", ")}; ${n} titles in ${sections.map((s) => s.name).join(", ")}`);
+  const secs = [...new Set(data.titles.map((t) => t.s))];
+  console.log(`Wrote ${values.out}: index.html, lite.html, library.js, lite.js, lite.css, ${ASSETS.join(", ")}; ${data.titles.length} titles in ${secs.join(", ")}; ${lists.length} playlists`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();

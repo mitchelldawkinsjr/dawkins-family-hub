@@ -1,7 +1,7 @@
 // Family Cinema page. Static: library.js (built on the Mac) sets window.CINEMA; everything else happens here.
 // Saved in this browser only: where each video stopped, and playlists.
 import {
-  addToPlaylist, buildIndex, canPlay, cleanPlaylists, continueWatching, encodePath, filterTitles,
+  addToPlaylist, buildIndex, canPlay, cleanPlaylists, continueWatching, encodePath, familyLists, filterTitles,
   pickRandom, progressOf, resumePoint, searchEpisodes, seasons,
 } from "./cinema-core.js";
 
@@ -10,6 +10,7 @@ const LISTS_KEY = "cinema.playlists.v1";
 const UP_NEXT_SECONDS = 8;
 
 const index = buildIndex(window.CINEMA || { titles: [] });
+const family = familyLists(window.CINEMA, index); // the family's playlists, made with the library (read-only here)
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -84,7 +85,7 @@ function route() {
   const [view, arg] = location.hash.replace(/^#\/?/, "").split("/");
   for (const id of ["home", "show", "lists"]) $(id).hidden = true;
   if (view === "show" && index.titles[Number(arg)]) renderShow(index.titles[Number(arg)]);
-  else if (view === "lists") renderLists();
+  else if (view === "lists") renderLists(arg);
   else renderHome();
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === `#${view || "/"}` || (view === "show" && a.getAttribute("href") === "#/"));
 }
@@ -135,6 +136,13 @@ function renderHome() {
     card.addEventListener("keydown", (e) => e.key === "Enter" && go());
     row.append(card);
   }
+  // Family playlists: one chip each, opens the list
+  $("family-lists").hidden = !family.length || !!q;
+  $("family-row").replaceChildren(...family.map((l, i) => {
+    const a = el("a", "chip", `${l.name} · ${l.items.length}`);
+    a.href = `#lists/${i}`;
+    return a;
+  }));
   // Episode hits for the search
   const hits = searchEpisodes(index, q);
   $("ep-results").hidden = !hits.length;
@@ -196,10 +204,33 @@ function renderShow(t) {
   $("episodes").replaceChildren(...current.eps.map((e) => episodeRow(t, e)));
 }
 
-function renderLists() {
+const itemName = (hit) => (hit.title.episodes.length > 1 ? `${hit.title.title} · ${hit.ep.label}` : hit.title.title);
+
+function familyCard(list, i) {
+  const card = el("section", "plist family");
+  card.id = `family-${i}`;
+  const head = el("div", "plist-head");
+  head.append(
+    el("h3", "", `${list.name} · ${list.items.length}`),
+    button("▶ Play all", "primary small", () => play(list.items[0].ep, list.items.slice(1).map((x) => x.ep))),
+  );
+  const ul = el("ul", "plist-items");
+  list.items.forEach((hit, n) => {
+    const row = el("li", "");
+    row.append(button(`▶ ${itemName(hit)}`, "ep-play", () => play(hit.ep, list.items.slice(n + 1).map((x) => x.ep))));
+    ul.append(row);
+  });
+  card.append(head, ul);
+  return card;
+}
+
+function renderLists(focus) {
   $("lists").hidden = false;
   const box = $("list-box");
   box.replaceChildren();
+  if (family.length) {
+    box.append(el("h3", "lists-head", "Family playlists"), ...family.map(familyCard), el("h3", "lists-head", "My playlists"));
+  }
   const lists = playlists();
   if (!lists.length) box.append(el("p", "meta", "No playlists yet. Tap ＋ List on a movie or ＋ on an episode to start one."));
   lists.forEach((list, li) => {
@@ -235,6 +266,8 @@ function renderLists() {
     card.append(ul);
     box.append(card);
   });
+  const target = focus != null && $(`family-${Number(focus)}`);
+  if (target) requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
 }
 
 // ---- Playlist picker.
@@ -353,7 +386,7 @@ for (const chip of document.querySelectorAll("[data-type]")) {
   chip.addEventListener("click", () => {
     filterType = chip.dataset.type;
     for (const c of document.querySelectorAll("[data-type]")) c.setAttribute("aria-pressed", String(c === chip));
-    if (location.hash.startsWith("#show") || location.hash === "#lists") location.hash = "#/";
+    if (location.hash.startsWith("#show") || location.hash.startsWith("#lists")) location.hash = "#/";
     else renderHome();
   });
 }
@@ -368,7 +401,7 @@ showPick.addEventListener("change", () => {
   showPick.value = "";
 });
 $("q").addEventListener("input", () => {
-  if (location.hash.startsWith("#show") || location.hash === "#lists") location.hash = "#/";
+  if (location.hash.startsWith("#show") || location.hash.startsWith("#lists")) location.hash = "#/";
   else renderHome();
 });
 // Back goes back in this page's history when we came from inside it, else to the home grid.

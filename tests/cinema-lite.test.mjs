@@ -78,3 +78,19 @@ test("lite helpers read the library the way the main page does", async () => {
   assert.equal(L.clock(3725), "1:02:05");
   assert.equal(L.clock(65), "1:05");
 });
+
+test("lite reads the family playlists from library.js and drops what it can't find", async () => {
+  const ctx = { CINEMA: { titles: [
+    { t: "Show", y: "", k: "show", s: "tv", p: "", f: ["tv/Show/Show S01E01.mp4", "tv/Show/Show S01E02.mkv"] },
+    { t: "Film", y: "", k: "movie", s: "movies", p: "", f: ["movies/Film.mp4"] },
+  ], lists: [{ n: "Kids", f: ["movies/Film.mp4", "missing.mp4", "tv/Show/Show S01E02.mkv"] }, { n: "Gone", f: ["x.mp4"] }, { n: 1, f: [] }] } };
+  vm.runInNewContext(await read("../web/cinema/lite.js"), ctx);
+  const L = ctx.CinemaLite;
+  const titles = L.buildTitles(ctx.CINEMA);
+  const lists = L.buildLists(ctx.CINEMA, L.indexFiles(titles));
+  assert.equal(lists.length, 1);
+  assert.equal(lists[0].name, "Kids");
+  assert.deepEqual(JSON.parse(JSON.stringify(lists[0].items.map((x) => x.ep.file))), ["movies/Film.mp4", "tv/Show/Show S01E02.mkv"]);
+  assert.equal(L.buildLists({ titles: [] }, {}).length, 0);
+  assert.equal(L.buildLists({ titles: [], lists: "nope" }, {}).length, 0);
+});

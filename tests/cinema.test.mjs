@@ -181,3 +181,83 @@ test("blocked folders (the birth videos) never reach the cinema; look-alike name
   assert.ok(files.includes("jellyfin-media/home-videos/Beach Day/clip.mp4"));
   assert.ok(files.some((f) => /Jurassic World Rebirth/.test(f)), "a title that only contains 'birth' stays");
 });
+
+test("family playlists: titles in order with all episodes, folders, pinned years, never blocked files", async () => {
+  const { resolvePlaylists } = await import("../scripts/build-cinema.mjs");
+  const titles = [
+    { t: "Bluey", y: "2018", k: "show", s: "tv", f: ["jellyfin-media/tv/Bluey/Bluey S01E01.mp4", "jellyfin-media/tv/Bluey/Bluey S01E02.mp4"] },
+    { t: "Moana", y: "2016", k: "movie", s: "movies", f: ["jellyfin-media/movies/Moana (2016)/Moana.mp4"] },
+    { t: "Moana", y: "2024", k: "movie", s: "movies", f: ["jellyfin-media/movies/Moana 2 (2024)/Moana 2.mp4"] },
+    { t: "Pokémon Detective Pikachu", y: "2019", k: "movie", s: "movies", f: ["jellyfin-media/movies/pika.mp4"] },
+    { t: "Beach day", y: "", k: "home", s: "home-videos", f: ["jellyfin-media/home-videos/Kids/beach.mp4", "jellyfin-media/home-videos/Kids/Park/park.mp4"] },
+    { t: "Birth", y: "", k: "home", s: "home-videos", f: ["jellyfin-media/home-videos/MDII Birth VIdeos/VID00015.MP4"] },
+  ];
+  const { lists, missing } = resolvePlaylists(titles, [
+    { name: "Movie night", items: ["Moana (2016)", "pokemon detective pikachu", "Frozen"] },
+    { name: "Shows", items: ["bluey"] },
+    { name: "Our videos", items: ["jellyfin-media/home-videos/Kids/", "jellyfin-media/home-videos/MDII Birth VIdeos", "jellyfin-media/home-videos"] },
+    { name: "Shows", items: ["Bluey", "Moana (2024)"] },
+    { name: "Empty", items: ["Nope"] },
+    { name: " ", items: ["Bluey"] },
+    { items: ["Bluey"] },
+  ]);
+  assert.deepEqual(lists, [
+    { n: "Movie night", f: ["jellyfin-media/movies/Moana (2016)/Moana.mp4", "jellyfin-media/movies/pika.mp4"] },
+    { n: "Shows", f: ["jellyfin-media/tv/Bluey/Bluey S01E01.mp4", "jellyfin-media/tv/Bluey/Bluey S01E02.mp4", "jellyfin-media/movies/Moana 2 (2024)/Moana 2.mp4"] },
+    { n: "Our videos", f: ["jellyfin-media/home-videos/Kids/beach.mp4", "jellyfin-media/home-videos/Kids/Park/park.mp4"] },
+  ]);
+  assert.deepEqual(missing, [
+    { list: "Movie night", item: "Frozen" },
+    { list: "Empty", item: "Nope" },
+  ]);
+  assert.ok(!JSON.stringify(lists).includes("Birth VIdeos"), "the birth videos never get into a playlist, even by a parent folder");
+});
+
+test("rebuild from an old library.js: same data back, blocklist applied again, playlists kept as data", async () => {
+  const { parseLibrary, filterLibraryTitles, renderLibrary, resolvePlaylists } = await import("../scripts/build-cinema.mjs");
+  const old = {
+    generated: "then",
+    titles: [
+      { t: "A <b>", y: "", k: "movie", s: "movies", p: "", f: ["jellyfin-media/movies/a.mp4"] },
+      { t: "Birth", y: "", k: "home", s: "home-videos", p: "media/jellyfin-media/home-videos/MDII Birth VIdeos/poster.jpg", f: ["jellyfin-media/home-videos/MDII Birth VIdeos/VID00015.MP4"] },
+      { t: "Mixed", y: "", k: "home", s: "home-videos", p: "media/jellyfin-media/home-videos/MDII Birth VIdeos/x.jpg", f: ["jellyfin-media/home-videos/MDII Birth VIdeos/VID00016.MP4", "jellyfin-media/home-videos/ok.mp4"] },
+    ],
+  };
+  const back = parseLibrary(renderLibrary(old));
+  assert.deepEqual(back, old);
+  const titles = filterLibraryTitles(back.titles);
+  assert.deepEqual(titles.map((t) => [t.t, t.p, t.f]), [
+    ["A <b>", "", ["jellyfin-media/movies/a.mp4"]],
+    ["Mixed", "", ["jellyfin-media/home-videos/ok.mp4"]],
+  ]);
+  const data = { generated: "now", titles, lists: resolvePlaylists(titles, [{ name: "L", items: ["a <b>"] }]).lists };
+  const js = renderLibrary(data);
+  assert.ok(!js.includes("<"));
+  assert.deepEqual(parseLibrary(js).lists, [{ n: "L", f: ["jellyfin-media/movies/a.mp4"] }]);
+  assert.throws(() => parseLibrary("alert(1)"), /not a library\.js/);
+});
+
+test("the playlist definitions in the repo parse and stay inside the library", async () => {
+  const { loadPlaylistDefs } = await import("../scripts/build-cinema.mjs");
+  const { fileURLToPath } = await import("node:url");
+  const defs = await loadPlaylistDefs([fileURLToPath(new URL("../data/cinema-playlists.json", import.meta.url))]);
+  assert.ok(Array.isArray(defs));
+  for (const d of defs) {
+    assert.equal(typeof d.name, "string");
+    assert.ok(d.name.trim() && d.name.length <= 60, d.name);
+    assert.ok(Array.isArray(d.items) && d.items.length, d.name);
+    for (const item of d.items) {
+      assert.equal(typeof item, "string");
+      assert.ok(!/MDII Birth VIdeos/i.test(item), "no birth videos in a playlist");
+      assert.ok(!item.includes("..") && !item.startsWith("/"), item);
+    }
+  }
+});
+
+test("both pages have a place for the family playlists", async () => {
+  const { renderLitePage } = await import("../scripts/build-cinema.mjs");
+  const full = renderPage({});
+  for (const id of ["family-lists", "family-row", "list-box"]) assert.ok(full.includes(`id="${id}"`), id);
+  const lite = renderLitePage({});
+  for (const id of ["playlists", "playlist-list", "plist", "plist-name", "plist-play", "plist-items", "plist-back"]) assert.ok(lite.includes(`id="${id}"`), id);
+});
