@@ -57,10 +57,27 @@ module, so the browser and service cannot disagree:
 | `journal-entry` | `tripId` (id), `text` (≤4000), `at` (epoch ms integer) | `who` (≤60, display name) |
 | `packing-item` | `tripId` (id), `label` (≤200), `packed` (boolean) | — |
 | `check-in` | `tripId` (id), `place` (≤120), `at` (epoch ms integer) | `who` (≤60, display name) |
+| `itinerary-day` (M1 WS2) | `tripId`, `date` (`YYYY-MM-DD`), `timeZone` (IANA) | `title` (≤120), `notes` (≤2000) |
+| `itinerary-activity` (M1 WS2) | `tripId`, `date`, `timeZone`, `title` (≤160) | `startTime`/`endTime` (`HH:MM`, ordered), `location` (≤160), `address` (≤300), `notes` |
+| `meeting-point` (M1 WS2) | `tripId`, `timeZone`, `label` (≤120), `emergency` (boolean) | `date`, `time`, `address` (≤300), `instructions` (≤2000) |
+| `ticket` (M1 WS3) | `tripId`, `kind`, `title` (≤160), `date`, `timeZone` | `provider`, `confirmation` (sensitive), `passenger`, `time`, `endDate`, `endTime`, `location`, `destination`, `seat`, `gate`, `notes` |
+| `reservation` (M1 WS3) | `tripId`, `kind`, `title` (≤160), `date`, `timeZone` | `provider`, `confirmation` (sensitive), `time`, `endDate`, `address`, `phone`, `notes` |
+| `travel-document` (M1 WS3) | `kind`, `title` (≤160) | `holder`, `number` (sensitive), `issuingCountry`, `issueDate`, `expiryDate`, `notes` |
+| `emergency-contact` (M1 WS4) | `kind`, `name` (≤80), `phone` (dialable), `primary` (boolean) | `relationship` (≤40), `notes` (≤500) |
 
 `check-in` is the family remote's "I'm heading to…" pin. Like journal entries
 and packing items, a child device may create it (only its own) but never
-tombstone it. It is additive within schema v1: an older build quarantines it.
+tombstone it.
+
+`check-in` and the itinerary, wallet and safety types are additive within
+schema v1: an older build quarantines a type it does not know. A trip also gains
+the optional `countryCode` (M1 WS4) and `uplink` (M1 WS6) fields. `confirmation` and
+document `number` are **sensitive fields**: the wallet stores them so it works
+offline, masks them until an explicit reveal, and the service omits them from a
+child or anonymous pull. A parent edit pushed from a redacted copy keeps the
+stored value unless the parent explicitly blanks it; the M1 stream map and the
+file/route configuration footprint are in
+[../README.md](../README.md#travel-m1--core-travel-tools).
 
 - `id` is a UUID (hyphenated); `familyId` and `updatedBy` are **re-stamped
   server-side from the authenticated session**, so a client cannot claim
@@ -196,6 +213,9 @@ Consequences:
 - `migrateRecord()` is the single hook for future upgrades. A future change
   must bump the version, add a migration, and deploy readers before writers
   emit the new schema. v1 is the first schema, so no migration exists yet.
+- The M1 itinerary, wallet and safety types are additive: the envelope and
+  merge rules did not change, so `SCHEMA_VERSION` stays `1` and no migration is
+  required. An older device quarantines an unknown type rather than merging it.
 - The service also validates every record/changelog entry when restoring
   persisted state; corrupt state refuses to start instead of silently seeding
   bad data.

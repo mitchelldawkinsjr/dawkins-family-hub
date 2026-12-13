@@ -25,6 +25,13 @@ install/update/rollback/uninstall with verified backups, the LAN-only firewall
 scope and the owner-gated hardware acceptance procedure. See
 [WS6-RELEASE.md](WS6-RELEASE.md).
 
+The travel companion has its own M1 milestone (V2 M1). It is separate from the
+router M1–M3 work above: the travel streams extend the installable PWA in
+[../web/travel/](../web/travel/index.html) and reuse the fixed `/api/travel/*`
+and `/health` contract from V2 WS1. See
+[Travel M1 — core travel tools](#travel-m1--core-travel-tools) for the stream,
+route, configuration and migration map.
+
 ## Product and safety documents
 
 | Topic | Document |
@@ -72,7 +79,25 @@ scope and the owner-gated hardware acceptance procedure. See
 | --- | --- | --- | --- |
 | WS6 | Integrated LAN service, install/update/rollback/uninstall with backups, LAN-only firewall scope, owner-gated hardware acceptance | [hub-service.mjs](../web/hub-service.mjs), [deploy.mjs](../web/deploy.mjs), [WS6-RELEASE.md](WS6-RELEASE.md) | [tests/ws6-release](../tests/ws6-release) |
 
-## Per-stream wiring footprint
+## Travel M1 — core travel tools
+
+V2 M1 is browser/PWA work on the separate travel service (V2 WS1). It does not
+touch the router dashboard: the travel streams extend
+[../web/travel/index.html](../web/travel/index.html) and reuse the fixed
+`/api/travel/*` routes and `/health` probe in
+[../server/travel/app.mjs](../server/travel/app.mjs). They add no new route, no
+new bind and no dependency. `SCHEMA_VERSION` stays `1`: every new record type is
+additive, and an older device quarantines a type it does not know instead of
+migrating it.
+
+| Stream | Scope | Browser modules | Test suite |
+| --- | --- | --- | --- |
+| WS2 | Parent itinerary days, activities and meeting points with IANA local times, addresses, emergency instructions and a child read-only schedule | [travel/index.html](../web/travel/index.html), [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js), [travel/lib/store.js](../web/travel/lib/store.js) | [tests/ws2-shared](../tests/ws2-shared) |
+| WS3 | Offline tickets, reservations and travel documents with masked booking references and document numbers, plus parent/child redaction on sync | [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js), [travel/lib/store.js](../web/travel/lib/store.js), [travel/lib/sync-client.js](../web/travel/lib/sync-client.js) | [tests/ws3-offline](../tests/ws3-offline) |
+| WS4 | Safety center with a bundled offline country reference, emergency contacts and validated `tel:` call rows | [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js) | [tests/ws4-safety](../tests/ws4-safety) |
+| WS6 | Starlink Mini planning and LAN/uplink/internet connectivity awareness; WAN and internet stay "not reported" without a verified provider | [travel/index.html](../web/travel/index.html), [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js) | [tests/ws6-starlink](../tests/ws6-starlink) |
+
+## Router M1–M3 wiring footprint
 
 | Stream | Index | Router | App config | Migration |
 | --- | --- | --- | --- | --- |
@@ -81,6 +106,19 @@ scope and the owner-gated hardware acceptance procedure. See
 | WS4 | [web/README.md](../web/README.md) extended; [README.md](../README.md) reused/updated here | [web/serve.mjs](../web/serve.mjs) extended; [server/app.js](../server/app.js) reused | Same three files, reused unchanged | Not applicable |
 | WS5 | [docs/WS5-FAMILY-PORTAL.md](WS5-FAMILY-PORTAL.md) added; [web/README.md](../web/README.md) and [README.md](../README.md) updated here | [web/serve.mjs](../web/serve.mjs) extended with the `/family/` allowlist and `mediaProvider`; [server/app.js](../server/app.js) reused, unchanged | [package.json](../package.json), [ci.yml](../.github/workflows/ci.yml), [server/config.js](../server/config.js) reused unchanged | Not applicable |
 | WS6 | [docs/WS6-RELEASE.md](WS6-RELEASE.md) added; [README.md](../README.md) and [web/README.md](../web/README.md) updated here | [web/hub-service.mjs](../web/hub-service.mjs) and [web/deploy.mjs](../web/deploy.mjs) added; [web/serve.mjs](../web/serve.mjs) exports its allowlist; [server/app.js](../server/app.js) reused, unchanged | [ci.yml](../.github/workflows/ci.yml) adds the release demo; [package.json](../package.json) and [server/config.js](../server/config.js) reused unchanged | Not applicable |
+
+## Travel M1 wiring footprint
+
+Every travel M1 stream uses the same V2 WS1 service, shell and entry point. The
+"Router" column means the travel service — none of these streams adds a
+router-admin route or a `/api/travel/*` route.
+
+| Stream | Index | Router | App config | Migration |
+| --- | --- | --- | --- | --- |
+| WS2 | [README.md](../README.md) and this file updated; [travel/architecture.md](travel/architecture.md), [travel/threat-model.md](travel/threat-model.md) and [travel/pwa-offline-deployment.md](travel/pwa-offline-deployment.md) reused | [server/travel/app.mjs](../server/travel/app.mjs) and [server/travel/config.mjs](../server/travel/config.mjs) reused, unchanged; no new route | [package.json](../package.json), [.github/workflows/ci.yml](../.github/workflows/ci.yml) and [.github/seos.yml](../.github/seos.yml) reused, unchanged | Not applicable: additive v1 types (`itinerary-day`, `itinerary-activity`, `meeting-point`); `migrateRecord()` reused |
+| WS3 | [README.md](../README.md) and this file updated; the same three travel docs reused | [server/travel/app.mjs](../server/travel/app.mjs) extended (role-redacted pull); [server/travel/store.mjs](../server/travel/store.mjs) extended (sensitive-field redaction); [server/travel/config.mjs](../server/travel/config.mjs) reused; no new route | Same three files, reused unchanged | Not applicable: additive v1 types (`ticket`, `reservation`, `travel-document`); local storage keys unchanged |
+| WS4 | [README.md](../README.md) and this file updated; the same three travel docs reused | [server/travel/app.mjs](../server/travel/app.mjs) and [server/travel/store.mjs](../server/travel/store.mjs) reused; the `emergency-contact` type validates through the existing pipeline; no new route | Same three files, reused unchanged | Not applicable: additive v1 type (`emergency-contact`); the country reference is bundled, never fetched or stored |
+| WS6 | [README.md](../README.md) and this file updated; the same three travel docs reused | [server/travel/app.mjs](../server/travel/app.mjs) reused for the `/health` probe; no new route | Same three files, reused unchanged | Not applicable: optional `uplink` field on `trip` within v1; probe results stay in memory |
 
 ### WS2 — mobile dashboard and Wi-Fi QR
 
@@ -199,6 +237,131 @@ Reused without edits: [../server/app.js](../server/app.js),
 a firmware operation, a live adapter or an applied firewall rule. The documented
 M1/M2 operation ids still fail closed until a verified adapter wires them.
 
+### Travel WS2 — shared itinerary and meeting points
+
+Extended by WS2:
+
+- [../web/travel/index.html](../web/travel/index.html) — itinerary, activity and meeting-point forms and sheets
+- [../web/travel/app.js](../web/travel/app.js) — parent editing, child read-only schedule, last-synced and stale state
+- [../web/travel/lib/core.js](../web/travel/lib/core.js) — `itinerary-day`, `itinerary-activity` and `meeting-point` types, IANA zone and DST validation
+- [../web/travel/lib/store.js](../web/travel/lib/store.js) — non-secret last-synced marker
+- [../web/travel/styles.css](../web/travel/styles.css) — itinerary layout
+- [../web/travel/sw.js](../web/travel/sw.js) — precache version bump only; no new served asset
+- [../tests/ws2-shared/itinerary-core.test.mjs](../tests/ws2-shared/itinerary-core.test.mjs)
+- [../tests/ws2-shared/itinerary-sync.test.mjs](../tests/ws2-shared/itinerary-sync.test.mjs)
+- [../tests/ws2-shared/itinerary-app.test.mjs](../tests/ws2-shared/itinerary-app.test.mjs)
+- [../tests/ws2-shared/static-safety.test.mjs](../tests/ws2-shared/static-safety.test.mjs)
+- Fixtures: [../tests/ws2-shared/helpers/env.mjs](../tests/ws2-shared/helpers/env.mjs), [../tests/ws2-shared/demo.mjs](../tests/ws2-shared/demo.mjs)
+
+Reused without edits: [../server/travel/app.mjs](../server/travel/app.mjs),
+[../server/travel/auth.mjs](../server/travel/auth.mjs),
+[../server/travel/config.mjs](../server/travel/config.mjs),
+[../server/travel/store.mjs](../server/travel/store.mjs),
+[../server/travel/cli.mjs](../server/travel/cli.mjs),
+[../server/travel/preflight.mjs](../server/travel/preflight.mjs),
+[../web/travel/lib/sync-client.js](../web/travel/lib/sync-client.js),
+[../web/travel/manifest.webmanifest](../web/travel/manifest.webmanifest),
+[../web/travel/icon.svg](../web/travel/icon.svg), the V2 WS1 suite in
+[../tests/travel](../tests/travel) and its helpers, and the three travel
+documents above. The stream adds no route and no configuration value.
+
+### Travel WS3 — offline tickets, reservations and travel documents
+
+Extended by WS3:
+
+- [../web/travel/index.html](../web/travel/index.html) — ticket, reservation and document forms
+- [../web/travel/app.js](../web/travel/app.js) — masked references, explicit reveal, redacted-copy edits
+- [../web/travel/lib/core.js](../web/travel/lib/core.js) — `ticket`, `reservation` and `travel-document` types, `SENSITIVE_FIELDS`, `omitUnknownSensitive`
+- [../web/travel/lib/store.js](../web/travel/lib/store.js) — a fuller same-writer copy replaces a redacted one, never the reverse
+- [../web/travel/lib/sync-client.js](../web/travel/lib/sync-client.js) — wallet sync through the existing pull/push loop
+- [../web/travel/styles.css](../web/travel/styles.css) — wallet layout
+- [../web/travel/sw.js](../web/travel/sw.js) — precache version bump only; no new served asset
+- [../server/travel/app.mjs](../server/travel/app.mjs) — passes the pulled role through to the store
+- [../server/travel/store.mjs](../server/travel/store.mjs) — `redactForRole()` and preservation of omitted sensitive fields
+- [../tests/ws3-offline/wallet-core.test.mjs](../tests/ws3-offline/wallet-core.test.mjs)
+- [../tests/ws3-offline/wallet-sync.test.mjs](../tests/ws3-offline/wallet-sync.test.mjs)
+- [../tests/ws3-offline/wallet-app.test.mjs](../tests/ws3-offline/wallet-app.test.mjs)
+- [../tests/ws3-offline/wallet-redaction-upgrade.test.mjs](../tests/ws3-offline/wallet-redaction-upgrade.test.mjs)
+- [../tests/ws3-offline/static-safety.test.mjs](../tests/ws3-offline/static-safety.test.mjs)
+- Fixtures: [../tests/ws3-offline/helpers/env.mjs](../tests/ws3-offline/helpers/env.mjs), [../tests/ws3-offline/demo.mjs](../tests/ws3-offline/demo.mjs)
+
+Reused without edits: [../server/travel/auth.mjs](../server/travel/auth.mjs),
+[../server/travel/config.mjs](../server/travel/config.mjs),
+[../server/travel/cli.mjs](../server/travel/cli.mjs),
+[../server/travel/preflight.mjs](../server/travel/preflight.mjs), the
+[../tests/travel](../tests/travel) helpers and
+[../tests/ws2-shared/helpers/env.mjs](../tests/ws2-shared/helpers/env.mjs), plus
+the shared manifest, icon and travel documents. The pull and push route ids are
+unchanged; `openRead` keeps its off-by-default value.
+
+### Travel WS4 — safety center and country reference
+
+Extended by WS4:
+
+- [../web/travel/index.html](../web/travel/index.html) — safety sheet, country picker and emergency-contact form
+- [../web/travel/app.js](../web/travel/app.js) — safety center state, validated call rows, fail-closed unknown country
+- [../web/travel/lib/core.js](../web/travel/lib/core.js) — bundled `COUNTRY_REFERENCE`, `emergency-contact` type and phone validation
+- [../web/travel/styles.css](../web/travel/styles.css) — safety layout
+- [../web/travel/sw.js](../web/travel/sw.js) — precache version bump only; no new served asset
+- [../tests/ws4-safety/country-reference.test.mjs](../tests/ws4-safety/country-reference.test.mjs)
+- [../tests/ws4-safety/safety-app.test.mjs](../tests/ws4-safety/safety-app.test.mjs)
+- [../tests/ws4-safety/static-safety.test.mjs](../tests/ws4-safety/static-safety.test.mjs)
+- Fixtures: [../tests/ws4-safety/helpers/env.mjs](../tests/ws4-safety/helpers/env.mjs), [../tests/ws4-safety/demo.mjs](../tests/ws4-safety/demo.mjs)
+
+Reused without edits: [../server/travel/app.mjs](../server/travel/app.mjs),
+[../server/travel/auth.mjs](../server/travel/auth.mjs),
+[../server/travel/config.mjs](../server/travel/config.mjs),
+[../server/travel/store.mjs](../server/travel/store.mjs),
+[../server/travel/cli.mjs](../server/travel/cli.mjs),
+[../server/travel/preflight.mjs](../server/travel/preflight.mjs),
+[../web/travel/lib/store.js](../web/travel/lib/store.js),
+[../web/travel/lib/sync-client.js](../web/travel/lib/sync-client.js) and the
+[../tests/ws3-offline/helpers/env.mjs](../tests/ws3-offline/helpers/env.mjs)
+harness. The country snapshot is bundled; no fetch, route or config change.
+
+### Travel WS6 — Starlink Mini and connectivity awareness
+
+Extended by WS6:
+
+- [../web/travel/index.html](../web/travel/index.html) — connection sheet and planned-uplink control
+- [../web/travel/app.js](../web/travel/app.js) — LAN/uplink/internet layers, online/offline refresh, stale-probe refusal
+- [../web/travel/lib/core.js](../web/travel/lib/core.js) — closed uplink enum, optional `uplink` trip field, honest unsupported Starlink status and the connectivity dependency list
+- [../web/travel/styles.css](../web/travel/styles.css) — connection layout
+- [../web/travel/sw.js](../web/travel/sw.js) — precache version bump only; no new served asset
+- [../tests/ws6-starlink/connectivity-model.test.mjs](../tests/ws6-starlink/connectivity-model.test.mjs)
+- [../tests/ws6-starlink/connectivity-app.test.mjs](../tests/ws6-starlink/connectivity-app.test.mjs)
+- [../tests/ws6-starlink/connectivity-static.test.mjs](../tests/ws6-starlink/connectivity-static.test.mjs)
+- Fixtures: [../tests/ws6-starlink/helpers/env.mjs](../tests/ws6-starlink/helpers/env.mjs), [../tests/ws6-starlink/demo.mjs](../tests/ws6-starlink/demo.mjs)
+
+Reused without edits: [../server/travel/app.mjs](../server/travel/app.mjs)
+(its `/health` route), [../server/travel/auth.mjs](../server/travel/auth.mjs),
+[../server/travel/config.mjs](../server/travel/config.mjs),
+[../server/travel/store.mjs](../server/travel/store.mjs),
+[../server/travel/cli.mjs](../server/travel/cli.mjs),
+[../server/travel/preflight.mjs](../server/travel/preflight.mjs),
+[../web/travel/lib/store.js](../web/travel/lib/store.js) and the
+[../tests/ws4-safety/helpers/env.mjs](../tests/ws4-safety/helpers/env.mjs)
+harness. No Starlink account, dish id, provider URL or new route is added;
+probe results stay in memory.
+
+### Travel M1 — surfaces that do not apply
+
+- **New router routes:** none. The travel streams reuse `/api/travel/enroll`,
+  `/api/travel/session`, `/api/travel/devices/enroll-codes`,
+  `/api/travel/devices/revoke`, `/api/travel/sync/pull`,
+  `/api/travel/sync/push` and the `/health` probe. There is no router-admin
+  route, no shell execution and no firmware write.
+- **New bind or configuration values:** none. The reference service still
+  defaults to loopback `127.0.0.1:8788`; a LAN bind still requires a trusted
+  HTTPS origin; `openRead` stays off by default. `HUB_*` values are untouched.
+- **Database/schema migration:** not applicable. `SCHEMA_VERSION` stays `1`,
+  `migrateRecord()` is unchanged, and every new record type is additive. An
+  older device quarantines an unknown type instead of merging it.
+- **New served assets or precache entries:** none. Each stream extends an
+  existing shell file and bumps the precache version so the old cache retires.
+- **New CI entry point:** none. `npm test` (`node --test`) discovers the four
+  suites and `npm run build` is unchanged.
+
 ## Shared wiring surfaces
 
 | Surface | Path | State | Note |
@@ -225,8 +388,11 @@ WAN listener, a live credential source, or a live firmware write.
 
 ## Surfaces that do not apply
 
-- **Database/schema migration:** M1–M3 store nothing server-side. The travel
-  store schema belongs to V2 WS1 and is unrelated to these streams.
+This section covers the router M1–M3 streams; the travel M1 streams have their
+own list in [Travel M1 — surfaces that do not apply](#travel-m1--surfaces-that-do-not-apply).
+
+- **Database/schema migration:** router M1–M3 store nothing server-side. The
+  travel store schema belongs to V2 and is unrelated to these streams.
 - **New API routes:** the M1/M2 operation ids are a contract. `server/operations.js`
   still exposes only the WS1 ids, so the M1/M2 ids fail closed with
   `404 operation_not_found`; the preview stand-ins are test-only. WS5 adds exactly
@@ -243,11 +409,13 @@ WAN listener, a live credential source, or a live firmware write.
 ## Verification
 
 `npm test` runs `node --test`, which discovers every `*.test.js` and
-`*.test.mjs` under `tests/`, including the four browser suites and the WS6
-release suite. The shared index is guarded by
-[../tests/m1-index.test.js](../tests/m1-index.test.js), which checks that these
-links resolve, every M1 suite is discoverable through the existing entry point,
-and CI still runs the test and build commands.
+`*.test.mjs` under `tests/`, including the four router browser suites, the WS6
+release suite, the V2 WS1 travel suite and the four travel M1 suites. The shared
+index is guarded by [../tests/m1-index.test.js](../tests/m1-index.test.js) for
+the router M1 and by
+[../tests/travel/m1-wiring.test.mjs](../tests/travel/m1-wiring.test.mjs) for
+the travel M1. Both check that these links resolve, every suite is discoverable
+through the existing entry point, and CI still runs the test and build commands.
 
 ```sh
 node --test tests/ws2-mobile/*.test.js
@@ -255,6 +423,11 @@ node --test tests/ws3-network/*.test.js
 node --test tests/ws4-wireguard/*.test.js
 node --test tests/ws5-family/*.test.js
 node --test tests/ws6-release/*.test.js
+node --test tests/travel/*.test.mjs
+node --test tests/ws2-shared/*.test.mjs
+node --test tests/ws3-offline/*.test.mjs
+node --test tests/ws4-safety/*.test.mjs
+node --test tests/ws6-starlink/*.test.mjs
 node tests/ws6-release/demo.mjs --check
 npm test
 npm run build
