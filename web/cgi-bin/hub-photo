@@ -1,0 +1,113 @@
+#!/bin/sh
+# Family Hub: ship planner photos, saved on the router's hard drive.
+# Copy to /www/cgi-bin/hub-photo (mode 755). nginx already passes /cgi-bin/ to fcgiwrap, so no web server change.
+# POSIX sh / BusyBox ash only: no Node, no eval, no names or paths from the phone.
+# Access: anyone on the router's Wi-Fi (being on the network is the access, the family's choice).
+#   POST /cgi-bin/hub-photo?day=4   body = the JPEG or PNG  -> saves cruise-photos/day4-YYYYMMDD-HHMMSS-PID.jpg
+#   GET  /cgi-bin/hub-photo?list                            -> {"ok":true,"drive":true,"photos":[...]}
+#   GET  /cgi-bin/hub-photo?photo=NAME                      -> the image
+# With no hard drive mounted, uploads answer 503 no-drive and nothing is written (never to RAM or flash).
+
+MOUNTS="${HUB_PHOTO_MOUNTS:-/tmp/mountd}"
+MOUNTS_FILE="${HUB_PHOTO_MOUNTS_FILE:-/proc/mounts}"
+FOLDER="cruise-photos"
+MAX_BYTES=26214400 # 25 MB
+
+reply() {
+  printf 'Status: %s\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n%s\n' "$1" "$2"
+  exit 0
+}
+
+# A real mount point listed in the mounts file (an empty leftover folder after unplugging doesn't count).
+is_mounted() {
+  while read -r _dev mnt _rest; do
+    [ "$mnt" = "$1" ] && return 0
+  done < "$MOUNTS_FILE"
+  return 1
+}
+
+# Prints the drive's photo folder. With "create", makes the folder if the drive has none yet.
+find_folder() {
+  for m in "$MOUNTS"/*; do
+    [ -d "$m" ] || continue
+    is_mounted "$m" || continue
+    if [ ! -d "$m/$FOLDER" ]; then
+      [ "$1" = create ] || continue
+      mkdir "$m/$FOLDER" 2>/dev/null || continue
+    fi
+    [ -w "$m/$FOLDER" ] || continue
+    printf '%s' "$m/$FOLDER"
+    return 0
+  done
+  return 1
+}
+
+# Only names this script makes: day<1-14>-<digits>-<digits>-<digits>.jpg|png
+valid_name() {
+  case "$1" in
+    *[!a-z0-9.-]* | *..* | .*) return 1 ;;
+  esac
+  case "$1" in
+    day[1-9]-[0-9]*-[0-9]*-[0-9]*.jpg | day[1-9]-[0-9]*-[0-9]*-[0-9]*.png) return 0 ;;
+    day1[0-4]-[0-9]*-[0-9]*-[0-9]*.jpg | day1[0-4]-[0-9]*-[0-9]*-[0-9]*.png) return 0 ;;
+  esac
+  return 1
+}
+
+upload() {
+  case "$QUERY_STRING" in
+    day=[1-9] | day=1[0-4]) day="${QUERY_STRING#day=}" ;;
+    *) reply "400 Bad Request" '{"ok":false,"error":"bad-day"}' ;;
+  esac
+  len="$CONTENT_LENGTH"
+  case "$len" in
+    '' | *[!0-9]*) reply "411 Length Required" '{"ok":false,"error":"no-length"}' ;;
+  esac
+  [ "${#len}" -le 9 ] && [ "$len" -gt 0 ] && [ "$len" -le "$MAX_BYTES" ] ||
+    reply "413 Payload Too Large" '{"ok":false,"error":"too-big"}'
+  folder="$(find_folder create)" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
+
+  tmp="$folder/.upload-$$"
+  trap 'rm -f "$tmp"' EXIT
+  head -c "$len" > "$tmp" 2>/dev/null || reply "500 Internal Server Error" '{"ok":false,"error":"write-failed"}'
+  [ "$(wc -c < "$tmp" | tr -d ' ')" = "$len" ] || reply "400 Bad Request" '{"ok":false,"error":"short-upload"}'
+  magic="$(od -An -tx1 -N4 "$tmp" | tr -d ' \n')"
+  case "$magic" in
+    ffd8ff*) ext=jpg ;;
+    89504e47) ext=png ;;
+    *) reply "415 Unsupported Media Type" '{"ok":false,"error":"not-a-photo"}' ;;
+  esac
+  name="day$day-$(date +%Y%m%d-%H%M%S)-$$.$ext"
+  mv "$tmp" "$folder/$name" || reply "500 Internal Server Error" '{"ok":false,"error":"write-failed"}'
+  reply "201 Created" "{\"ok\":true,\"name\":\"$name\"}"
+}
+
+list() {
+  folder="$(find_folder)" || reply "200 OK" '{"ok":true,"drive":false,"photos":[]}'
+  out=""
+  for f in "$folder"/day*; do
+    n="${f##*/}"
+    [ -f "$f" ] && valid_name "$n" || continue
+    out="$out${out:+,}\"$n\""
+  done
+  reply "200 OK" "{\"ok\":true,\"drive\":true,\"photos\":[$out]}"
+}
+
+photo() {
+  n="${QUERY_STRING#photo=}"
+  valid_name "$n" || reply "400 Bad Request" '{"ok":false,"error":"bad-name"}'
+  folder="$(find_folder)" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
+  [ -f "$folder/$n" ] || reply "404 Not Found" '{"ok":false,"error":"not-found"}'
+  case "$n" in *.png) type=image/png ;; *) type=image/jpeg ;; esac
+  size="$(wc -c < "$folder/$n" | tr -d ' ')"
+  printf 'Status: 200 OK\r\nContent-Type: %s\r\nContent-Length: %s\r\nCache-Control: max-age=86400\r\n\r\n' "$type" "$size"
+  cat "$folder/$n"
+  exit 0
+}
+
+case "$REQUEST_METHOD:$QUERY_STRING" in
+  POST:day=*) upload ;;
+  GET:list) list ;;
+  GET:photo=*) photo ;;
+  *) reply "405 Method Not Allowed" '{"ok":false,"error":"not-allowed"}' ;;
+esac

@@ -348,7 +348,7 @@ function boot() {
     document.querySelector('meta[name="theme-color"]').content = dark ? "#0a1f2b" : "#fff6e5";
   }
 
-  const VIEWS = ["home", "plan", "lost", "wifi", "ship", "steps", "story", "postcards", "pack"];
+  const VIEWS = ["home", "plan", "lost", "wifi", "ship", "steps", "story", "postcards", "pack", "photos"];
   const TAB_OF = { steps: "postcards", story: "postcards" };
   function render() {
     const view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
