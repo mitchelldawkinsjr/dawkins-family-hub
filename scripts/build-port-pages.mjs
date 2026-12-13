@@ -116,8 +116,8 @@ export function renderPortPage(port, trip, forecast) {
     ${section("⭐ Popular for", list(port.popularFor, esc))}
     ${section("🤓 Fun facts", list(port.funFacts, esc))}
     ${section("ℹ️ Good to know", port.basics?.length ? `<dl class="basics">${port.basics.map((b) => `<dt>${esc(b.label)}</dt><dd>${esc(b.text)}</dd>`).join("")}</dl>` : "")}
-    <section class="sources"><h3>Sources</h3><p class="label">Researched ${esc(port.researched || "")}. Details change: MSC's app and the ship's daily program have the final word.</p>
-      <ul>${(port.sources || []).map((s) => `<li>${esc(s)}</li>`).join("")}</ul></section>
+    <details class="sources"><summary>Sources</summary><p class="label">Researched ${esc(port.researched || "")}. Details change: MSC's app and the ship's daily program have the final word.</p>
+      <ul>${(port.sources || []).map((s) => `<li>${esc(s)}</li>`).join("")}</ul></details>
   </main>
 </body>
 </html>

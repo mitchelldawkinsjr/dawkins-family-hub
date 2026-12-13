@@ -46,6 +46,8 @@ test("port page: escaped, local flag, kid-fit badges, back to the trip plan, not
   assert.match(html, /href="\.\.\/index\.html#plan"/);
   assert.doesNotMatch(html, /(src|href)="https?:/);
   assert.doesNotMatch(html, /<script[^>]+src=/);
+  assert.match(html, /<details class="sources"><summary>Sources<\/summary>[\s\S]*example\.com\/a[\s\S]*<\/details>/, "sources tucked in a closed accordion");
+  assert.doesNotMatch(html, /<details class="sources" open/);
 });
 
 test("built port pages: local assets only, flags present, no booking details", async () => {
