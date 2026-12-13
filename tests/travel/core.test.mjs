@@ -125,10 +125,10 @@ test("role rules: parents mutate anything, children are append-only on their own
   });
   assert.deepEqual(authorizeMutation(trip, "parent", null), { ok: true });
   assert.deepEqual(authorizeMutation(entry, "child", null), { ok: true });
-  assert.deepEqual(authorizeMutation(entry, "child", { updatedBy: "d_child" }), { ok: true });
+  assert.deepEqual(authorizeMutation(entry, "child", { ...entry }), { ok: true });
   // child cannot touch trips, tombstone anything, or edit someone else's record
   assert.equal(authorizeMutation(trip, "child", null).reason, "role_forbidden");
   assert.equal(authorizeMutation({ ...entry, deleted: true }, "child", null).reason, "role_forbidden");
-  assert.equal(authorizeMutation(entry, "child", { updatedBy: "d_parent" }).reason, "role_forbidden");
+  assert.equal(authorizeMutation(entry, "child", { ...entry, updatedBy: "d_parent" }).reason, "role_forbidden");
   assert.equal(authorizeMutation(entry, "guest", null).reason, "role_forbidden");
 });

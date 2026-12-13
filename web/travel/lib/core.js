@@ -59,6 +59,8 @@ export const RECORD_TYPES = [
   // WS4 — family emergency contacts shown in the safety center.
   "emergency-contact",
   "check-in",
+  // Travel M2 WS5 — packing lists and parent-authored one-way notices.
+  "announcement",
 ];
 
 // Closed enums keep the wallet renderable by every device. An unknown kind
@@ -580,6 +582,76 @@ export function toTelHref(value) {
 
 export const EMERGENCY_CONTACT_KINDS = Object.freeze(["family", "medical", "insurance", "embassy", "other"]);
 
+// --- WS5 packing checklists and family notices -----------------------------
+// A packing item is shared by the family, may be assigned to one enrolled
+// device, and lives in one closed category. Categories cover packing and trip
+// preparation so a parent can keep passports apart from swim gear.
+//
+// The same additive-within-v1 rule applies: an older build quarantines the
+// `announcement` type and ignores the extra packing fields, so SCHEMA_VERSION
+// stays 1 and no migration is required.
+export const PACKING_CATEGORIES = Object.freeze([
+  "documents",
+  "clothing",
+  "gear",
+  "toiletries",
+  "prep",
+  "other",
+]);
+
+export const PACKING_CATEGORY_LABELS = Object.freeze({
+  documents: "Documents & papers",
+  clothing: "Clothing",
+  gear: "Gear",
+  toiletries: "Toiletries",
+  prep: "Trip prep",
+  other: "Other",
+});
+
+// Device ids are minted by the service as d_<24 hex>, but the validator only
+// needs a safe, bounded token: no spaces, markup or control characters. An
+// unknown but well-formed id still renders as "Family phone", never as HTML.
+const PACKING_ASSIGNEE_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function normalizePackingCategory(value) {
+  return typeof value === "string" && PACKING_CATEGORIES.includes(value) ? value : null;
+}
+
+export function packingCategoryLabel(value) {
+  const category = normalizePackingCategory(value);
+  return category ? PACKING_CATEGORY_LABELS[category] : "Other";
+}
+
+export function isPackingAssignee(value) {
+  return typeof value === "string" && PACKING_ASSIGNEE_RE.test(value);
+}
+
+// Deterministic checklist order shared by every device: category first, then
+// unpacked before packed, then label, then id. Two devices that hold the same
+// records always render the same list.
+export function sortPackingItems(items) {
+  return [...items].sort(
+    (a, b) =>
+      PACKING_CATEGORIES.indexOf(normalizePackingCategory(a.fields.category) || "other") -
+        PACKING_CATEGORIES.indexOf(normalizePackingCategory(b.fields.category) || "other") ||
+      Number(a.fields.packed === true) - Number(b.fields.packed === true) ||
+      String(a.fields.label).localeCompare(String(b.fields.label)) ||
+      String(a.id).localeCompare(String(b.id))
+  );
+}
+
+// Newest notice first, with a deterministic fallback for a same-millisecond
+// write. The UI never claims a notice was delivered; it only shows what this
+// phone has cached.
+export function sortAnnouncements(items) {
+  return [...items].sort(
+    (a, b) =>
+      b.fields.at - a.fields.at ||
+      b.updatedAt - a.updatedAt ||
+      String(b.id).localeCompare(String(a.id))
+  );
+}
+
 export function isValidId(id) {
   return typeof id === "string" && ID_RE.test(id);
 }
@@ -829,6 +901,37 @@ function validateFields(type, fields) {
     if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
     str(fields.label, { label: "label", required: true, max: 200 });
     if (typeof fields.packed !== "boolean") throw new RecordError("invalid_fields", "packed must be boolean");
+    if (
+      fields.category !== undefined &&
+      fields.category !== null &&
+      fields.category !== "" &&
+      !PACKING_CATEGORIES.includes(fields.category)
+    ) {
+      throw new RecordError("invalid_fields", "category must be a packing category");
+    }
+    if (
+      fields.assignedTo !== undefined &&
+      fields.assignedTo !== null &&
+      fields.assignedTo !== "" &&
+      !isPackingAssignee(fields.assignedTo)
+    ) {
+      throw new RecordError("invalid_fields", "assignedTo must be a device id");
+    }
+    return;
+  }
+  if (type === "announcement") {
+    // A parent-authored, one-way trip notice. It is explicitly not chat: there
+    // is no recipient list, no reply field and no delivery state. `at` is the
+    // author's clock; the conflict policy still orders versions first.
+    if (!isValidId(fields.tripId)) throw new RecordError("invalid_fields", "tripId must be an id");
+    str(fields.text, { label: "text", required: true, max: 1000 });
+    str(fields.who, { label: "who", required: false, max: 60 });
+    if (typeof fields.at !== "number" || !Number.isInteger(fields.at) || fields.at < 0) {
+      throw new RecordError("invalid_fields", "at must be an epoch ms integer");
+    }
+    if (fields.pinned !== undefined && fields.pinned !== null && typeof fields.pinned !== "boolean") {
+      throw new RecordError("invalid_fields", "pinned must be boolean");
+    }
     return;
   }
   if (type === "itinerary-day") {
@@ -1039,12 +1142,48 @@ export function mergeRecords(a, b) {
 
 // Role policy ---------------------------------------------------------------
 
+// A child's packing write may differ only in the completion checkbox. Every
+// other key (label, trip, category, assignment or any extra field) must be
+// byte-for-byte identical to the stored record.
+function onlyPackedChanged(existingFields, recordFields) {
+  if (!existingFields || !recordFields) return false;
+  const keys = new Set([...Object.keys(existingFields), ...Object.keys(recordFields)]);
+  for (const key of keys) {
+    if (key === "packed") continue;
+    if (existingFields[key] !== recordFields[key]) return false;
+  }
+  return true;
+}
+
 export function authorizeMutation(record, role, existing) {
   if (role === "parent") return { ok: true };
   if (role !== "child") return { ok: false, reason: "role_forbidden" };
   if (record.deleted) return { ok: false, reason: "role_forbidden" }; // children cannot tombstone
-  if (record.type !== "journal-entry" && record.type !== "packing-item" && record.type !== "check-in") {
-    return { ok: false, reason: "role_forbidden" }; // children cannot create/edit trips, itinerary or wallet records
+  // A child never changes what kind of record an id is (threat T21): otherwise
+  // ticking a parent's item would let them overwrite it with their own type.
+  if (existing && existing.type !== record.type) return { ok: false, reason: "role_forbidden" };
+  if (record.type === "packing-item") {
+    // A child may add their own packing item and may tick the completion box
+    // on an item they authored or that a parent assigned to them. Everything
+    // else about the item is frozen: they cannot re-label it, move it to
+    // another trip/category or assign it to someone else.
+    if (!existing) {
+      const assigned = record.fields.assignedTo || "";
+      if (assigned && assigned !== record.updatedBy) return { ok: false, reason: "role_forbidden" };
+      return { ok: true };
+    }
+    const assigned = existing.fields ? existing.fields.assignedTo || "" : "";
+    const mayTick = existing.updatedBy === record.updatedBy || (assigned !== "" && assigned === record.updatedBy);
+    if (!mayTick) return { ok: false, reason: "role_forbidden" };
+    if (!onlyPackedChanged(existing.fields, record.fields)) {
+      return { ok: false, reason: "role_forbidden" };
+    }
+    return { ok: true };
+  }
+  if (record.type !== "journal-entry" && record.type !== "check-in") {
+    // Children cannot create trips, itinerary, wallet, safety or announcement
+    // records. Announcements stay parent-authored and one-way.
+    return { ok: false, reason: "role_forbidden" };
   }
   // Children may only mutate records they authored (server re-stamps
   // updatedBy to the authenticated device before this check runs).

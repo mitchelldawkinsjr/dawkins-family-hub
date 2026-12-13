@@ -147,6 +147,25 @@ export function createLocalStore({ storage, limits = LIMITS }) {
       return { applied: winner === record, record: winner };
     },
 
+    // Undo a local write the hub refused. The refused copy may out-rank the
+    // hub's in mergeRecords, so it is overwritten (not merged) with the hub's
+    // copy, or dropped when the hub has none or sends one this build rejects.
+    revert(id, hubRecord) {
+      const map = recordsMap();
+      let keep = null;
+      try {
+        if (hubRecord && hubRecord.id === id) {
+          validateEnvelope(hubRecord);
+          keep = hubRecord;
+        }
+      } catch {
+        keep = null;
+      }
+      if (keep) map[id] = keep;
+      else delete map[id];
+      saveRecords(map);
+    },
+
     // --- offline outbox -----------------------------------------------------
 
     outbox() {

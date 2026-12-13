@@ -135,6 +135,27 @@ All four extend the existing `web/travel/` shell and run under the existing
 including the files each stream reuses without edits — is in
 [docs/README.md](docs/README.md).
 
+### Travel M2 — family organization
+
+The second travel milestone adds the family-organization tools on the same
+offline-first shell:
+
+- WS5 — shared packing and trip-preparation checklists with categories,
+  per-device assignment and completion state, plus parent-authored one-way
+  notices. Notices are not chat: there are no replies, read receipts or
+  delivery claims, and the last synced notice stays readable offline
+  ([tests/ws5-packing](tests/ws5-packing)).
+
+Files, routes and security boundaries are mapped in
+[docs/README.md](docs/README.md#travel-m2--family-organization); the data model
+and role matrix are in
+[docs/travel/architecture.md](docs/travel/architecture.md#2-local-first-trip-data-model).
+
+```sh
+# Exercise the WS5 packing/notices flow against the loopback reference service.
+node tests/ws5-packing/demo.mjs
+```
+
 ## Quick start
 
 ```sh

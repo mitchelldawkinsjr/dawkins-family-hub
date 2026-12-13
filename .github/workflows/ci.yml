@@ -15,3 +15,4 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node tests/ws6-release/demo.mjs --check
+      - run: node tests/ws5-packing/demo.mjs

@@ -30,7 +30,8 @@ router M1–M3 work above: the travel streams extend the installable PWA in
 [../web/travel/](../web/travel/index.html) and reuse the fixed `/api/travel/*`
 and `/health` contract from V2 WS1. See
 [Travel M1 — core travel tools](#travel-m1--core-travel-tools) for the stream,
-route, configuration and migration map.
+route, configuration and migration map. V2 M2 adds packing/notices on the same
+shell; see [Travel M2 — family organization](#travel-m2--family-organization).
 
 ## Product and safety documents
 
@@ -96,6 +97,44 @@ migrating it.
 | WS3 | Offline tickets, reservations and travel documents with masked booking references and document numbers, plus parent/child redaction on sync | [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js), [travel/lib/store.js](../web/travel/lib/store.js), [travel/lib/sync-client.js](../web/travel/lib/sync-client.js) | [tests/ws3-offline](../tests/ws3-offline) |
 | WS4 | Safety center with a bundled offline country reference, emergency contacts and validated `tel:` call rows | [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js) | [tests/ws4-safety](../tests/ws4-safety) |
 | WS6 | Starlink Mini planning and LAN/uplink/internet connectivity awareness; WAN and internet stay "not reported" without a verified provider | [travel/index.html](../web/travel/index.html), [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js) | [tests/ws6-starlink](../tests/ws6-starlink) |
+
+## Travel M2 — family organization
+
+V2 M2 adds shared packing/trip-preparation checklists and parent-authored
+one-way notices to the same travel shell. It is additive within schema v1: the
+notice type is new, packing gains optional `category` and `assignedTo` fields,
+and an older device quarantines what it does not know. There is no chat and no
+delivery state.
+
+| Stream | Scope | Browser modules | Test suite |
+| --- | --- | --- | --- |
+| WS5 | Shared packing and trip-preparation lists with categories, per-device assignment and completion state; parent-authored one-way family notices that stay readable offline | [travel/index.html](../web/travel/index.html), [travel/app.js](../web/travel/app.js), [travel/lib/core.js](../web/travel/lib/core.js), [travel/styles.css](../web/travel/styles.css), [travel/sw.js](../web/travel/sw.js) | [tests/ws5-packing](../tests/ws5-packing) |
+
+Added by WS5:
+
+- [../tests/ws5-packing/packing-core.test.mjs](../tests/ws5-packing/packing-core.test.mjs) — packing/notice validation, child tick-only permissions, deterministic ordering and merge
+- [../tests/ws5-packing/packing-sync.test.mjs](../tests/ws5-packing/packing-sync.test.mjs) — real-service trust boundaries, refusals and conflict convergence
+- [../tests/ws5-packing/packing-app.test.mjs](../tests/ws5-packing/packing-app.test.mjs) — real app boot, offline cold start, child UI and substituted evidence
+- Fixtures: [../tests/ws5-packing/helpers/env.mjs](../tests/ws5-packing/helpers/env.mjs), [../tests/ws5-packing/demo.mjs](../tests/ws5-packing/demo.mjs)
+
+Extended by WS5: [../web/travel/index.html](../web/travel/index.html)
+(notices on the family remote, assignment/category controls),
+[../web/travel/app.js](../web/travel/app.js) (deterministic checklist render,
+saved-notice wording, parent compose form),
+[../web/travel/styles.css](../web/travel/styles.css) and
+[../web/travel/sw.js](../web/travel/sw.js) (precache version bump only; no new
+served asset).
+
+Reused without edits: [../server/travel/app.mjs](../server/travel/app.mjs),
+[../server/travel/auth.mjs](../server/travel/auth.mjs),
+[../server/travel/config.mjs](../server/travel/config.mjs),
+[../server/travel/store.mjs](../server/travel/store.mjs) (it already calls the
+shared `authorizeMutation()`), [../server/travel/cli.mjs](../server/travel/cli.mjs),
+[../server/travel/preflight.mjs](../server/travel/preflight.mjs),
+[../web/travel/lib/store.js](../web/travel/lib/store.js),
+[../web/travel/lib/sync-client.js](../web/travel/lib/sync-client.js) and the
+V2 WS1/travel M1 test harnesses. No route, bind, configuration value,
+dependency, storage key or schema migration is added.
 
 ## Router M1–M3 wiring footprint
 
@@ -362,6 +401,21 @@ probe results stay in memory.
 - **New CI entry point:** none. `npm test` (`node --test`) discovers the four
   suites and `npm run build` is unchanged.
 
+### Travel M2 — surfaces that do not apply
+
+- **New routes or bind/config values:** none. The packing/notice stream reuses
+  the fixed `/api/travel/*` contract and the same loopback reference service.
+- **New chat or delivery system:** none. `announcement` is a normal synced
+  record with no recipient/reply/read/delivery field, and the UI never claims a
+  notice was delivered.
+- **Schema migration:** not applicable. `SCHEMA_VERSION` stays `1`; optional
+  packing fields and the additive `announcement` type follow the existing
+  quarantine-an-unknown-type rule.
+- **New served assets or storage keys:** none. The same shell and `dfh.travel.*`
+  allowlist are reused; the service worker version is bumped so the old cache
+  retires.
+- **New CI entry point:** none. `npm test` discovers `tests/ws5-packing`.
+
 ## Shared wiring surfaces
 
 | Surface | Path | State | Note |
@@ -375,7 +429,7 @@ probe results stay in memory.
 | Router (API) | [../server/app.js](../server/app.js) | Reused, unchanged | LAN guard, session, CSRF, allowlist and capability gates |
 | Router (allowlist) | [../server/operations.js](../server/operations.js) | Reused, unchanged | Fixed operation ids; M1/M2 ids remain fail-closed until a verified adapter adds them |
 | App config | [../package.json](../package.json) | Reused, unchanged | `test` is `node --test`; `build` is the context check |
-| App config | [../.github/workflows/ci.yml](../.github/workflows/ci.yml) | Reused, extended | `npm ci`, `npm test`, `npm run build`, then the WS6 release demo |
+| App config | [../.github/workflows/ci.yml](../.github/workflows/ci.yml) | Reused, extended | `npm ci`, `npm test`, `npm run build`, then the WS6 release demo and the WS5 packing/notices demo |
 | App config | [../.github/seos.yml](../.github/seos.yml) | Reused, unchanged | Same test and build commands for SEOS |
 | App config | [../server/config.js](../server/config.js) | Reused, unchanged | Bind and session defaults keep their values |
 | Migration | — | Not applicable | M1–M3 have no database, schema or migration runner |
@@ -428,6 +482,7 @@ node --test tests/ws2-shared/*.test.mjs
 node --test tests/ws3-offline/*.test.mjs
 node --test tests/ws4-safety/*.test.mjs
 node --test tests/ws6-starlink/*.test.mjs
+node --test tests/ws5-packing/*.test.mjs
 node tests/ws6-release/demo.mjs --check
 npm test
 npm run build

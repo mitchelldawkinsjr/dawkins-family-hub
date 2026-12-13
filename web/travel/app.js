@@ -27,6 +27,12 @@
 //     device, including a child and an offline cold start, with tel: links;
 //   * an unknown country fails closed: no number is guessed;
 //   * only a parent device can create, edit or tombstone a contact.
+// Family organization rules (Travel M2 WS5):
+//   * packing items are shared, categorised and optionally assigned to one
+//     enrolled device; a child may tick their own/assigned item only, while a
+//     parent owns labels, categories and assignments;
+//   * family notices are parent-authored and one-way — never chat. The UI
+//     shows only notices saved on this phone and never claims delivery.
 // Offline: cached schedule and wallet render, new writes queue in the outbox,
 // and the session token is intentionally absent (memory only), so the app
 // comes up read-only until the family passcode is re-entered.
@@ -37,6 +43,8 @@ import {
   COUNTRY_REFERENCE,
   EMERGENCY_CONTACT_KINDS,
   ENROLL_CODE_RE,
+  PACKING_CATEGORIES,
+  PACKING_CATEGORY_LABELS,
   RecordError,
   SCHEMA_VERSION,
   SENSITIVE_FIELDS,
@@ -55,6 +63,9 @@ import {
   normalizeCountryCode,
   normalizeUplinkKind,
   omitUnknownSensitive,
+  packingCategoryLabel,
+  sortAnnouncements,
+  sortPackingItems,
   toTelHref,
   uplinkLabel,
   usesStarlinkMini,
@@ -139,6 +150,10 @@ export function boot() {
   let editing = null;
   // A one-sentence reason for "stormy" seas; null when nothing is wrong.
   let problem = null;
+  // Enrolled phones (deviceId -> name), fetched by parents on sync. Memory only.
+  // shortcut: not cached offline, so after a cold start a parent sees only
+  // phones that have written records until the next online sync.
+  const knownDevices = new Map();
 
   // Ids whose sensitive value the user explicitly revealed. Memory only: a
   // relaunch, sign-out or sync never makes a reference visible by default.
@@ -841,6 +856,16 @@ export function boot() {
     if (current) select.value = current;
   }
 
+  function populatePackingOptions() {
+    const select = el("packing-category");
+    if (!select) return;
+    const current = select.value;
+    select.replaceChildren(
+      ...PACKING_CATEGORIES.map((category) => makeOption(category, PACKING_CATEGORY_LABELS[category]))
+    );
+    select.value = PACKING_CATEGORIES.includes(current) ? current : "other";
+  }
+
   function fillTripUplink(kind) {
     const select = el("trip-uplink");
     if (!select) return;
@@ -1074,6 +1099,8 @@ export function boot() {
     setHidden("documents-section", !deviceId);
     setHidden("emergency-form", !canEdit);
     setHidden("emergency-contacts", !canEdit);
+    setHidden("announcement-form", !canEdit);
+    setHidden("packing-assignee", !canEdit);
     setText("session-status", sessionStatusText());
     setNetStatus();
 
@@ -1191,6 +1218,13 @@ export function boot() {
     try {
       const result = await sync.syncOnce();
       if (result && result.ok) store.setLastSyncedAt(Date.now());
+      if (result && result.ok && sync.sessionRole() === "parent") {
+        const listed = await sync.listDevices().catch(() => ({ ok: false })); // a lost link here is not a sync failure
+        if (listed.ok) {
+          knownDevices.clear();
+          for (const d of listed.devices) if (d && typeof d.deviceId === "string") knownDevices.set(d.deviceId, String(d.name || ""));
+        }
+      }
       reportSyncResult(result);
       return result;
     } catch (err) {
@@ -1915,6 +1949,7 @@ export function boot() {
     for (const type of ["check-in", "journal-entry", "packing-item"]) {
       for (const record of store.listRecords(type)) ids.add(record.updatedBy);
     }
+    for (const id of knownDevices.keys()) ids.add(id);
     return [...ids].sort();
   }
 
@@ -1930,7 +1965,7 @@ export function boot() {
         if (record.updatedBy === deviceId && record.fields.who && (!best || record.fields.at > best.fields.at)) best = record;
       }
     }
-    return best ? best.fields.who : "Family phone";
+    return best ? best.fields.who : knownDevices.get(deviceId) || "Family phone";
   }
 
   function ago(ms) {
@@ -2220,15 +2255,45 @@ export function boot() {
     }
   }
 
-  function renderPacking(trip, canEdit) {
+  const ANNOUNCEMENT_RENDER_CAP = 20;
+
+  function assigneeLabel(deviceId) {
+    if (!deviceId) return "Anyone";
+    return deviceId === store.getDeviceId() ? `${myName()} (you)` : nameFor(deviceId);
+  }
+
+  function makeOption(value, text) {
+    const option = document.createElement("option");
+    option.setAttribute("value", value);
+    option.textContent = text;
+    return option;
+  }
+
+  function assigneeOptions(everyone, current) {
+    const rows = [["", "Anyone"], ...everyone.map((id) => [id, assigneeLabel(id)])];
+    if (current && !everyone.includes(current)) rows.push([current, assigneeLabel(current)]);
+    return rows.map(([value, text]) => makeOption(value, text));
+  }
+
+  function renderPacking(trip, canEdit, everyone) {
     const list = el("packing-list");
-    const items = trip ? store.listRecords("packing-item", { tripId: trip.id }) : [];
+    const items = trip ? sortPackingItems(store.listRecords("packing-item", { tripId: trip.id })) : [];
     const packed = items.filter((item) => item.fields.packed).length;
     setText("packing-hint", items.length ? `${packed} of ${items.length} packed` : "Nothing on the list yet");
+    const formAssign = el("packing-assignee");
+    if (formAssign) {
+      const current = formAssign.value;
+      formAssign.replaceChildren(...assigneeOptions(everyone, current));
+      formAssign.value = current;
+    }
     if (!list) return;
     list.replaceChildren();
     if (!trip) {
       addText(list, "li", "A parent needs to set up the trip first.", "empty");
+      return;
+    }
+    if (items.length === 0) {
+      addText(list, "li", "Nothing on the list yet. Add the first item below.", "empty");
       return;
     }
     const me = store.getDeviceId();
@@ -2238,23 +2303,83 @@ export function boot() {
       const label = document.createElement("label");
       const box = document.createElement("input");
       box.setAttribute("type", "checkbox");
+      box.setAttribute("data-record-id", item.id);
+      box.setAttribute("data-record-type", "packing-item");
+      box.setAttribute("data-action", "toggle");
       box.checked = item.fields.packed === true;
-      // Kids may only change items they added (the hub enforces this too).
-      box.disabled = !canEdit && item.updatedBy !== me;
-      box.addEventListener("change", () => {
-        const fields = { ...item.fields, packed: !item.fields.packed };
-        saveOfflineFirst(buildRecord("packing-item", fields, item), "packing-note");
-      });
+      // A child may tick an item they added or one assigned to them. The hub
+      // enforces the same rule; the disabled state is only a convenience.
+      const assignedToMe = item.fields.assignedTo === me;
+      box.disabled = !canEdit && item.updatedBy !== me && !assignedToMe;
+      box.addEventListener("change", () =>
+        saveOfflineFirst(buildRecord("packing-item", { ...item.fields, packed: !item.fields.packed }, item), "packing-note")
+      );
       label.appendChild(box);
-      addText(label, "span", item.fields.label);
+      addText(label, "span", item.fields.label, "packing-label");
+      if (item.fields.category) addText(label, "span", packingCategoryLabel(item.fields.category), "tag");
+      if (item.fields.assignedTo) addText(label, "span", `For ${assigneeLabel(item.fields.assignedTo)}`, "assignee");
       li.appendChild(label);
       if (canEdit) {
+        const assign = document.createElement("select");
+        assign.className = "assign-select";
+        assign.setAttribute("data-record-id", item.id);
+        assign.setAttribute("data-record-type", "packing-item");
+        assign.setAttribute("data-action", "assign");
+        assign.setAttribute("aria-label", `Assign ${item.fields.label}`);
+        assign.replaceChildren(...assigneeOptions(everyone, item.fields.assignedTo || ""));
+        assign.value = item.fields.assignedTo || "";
+        assign.addEventListener("change", () =>
+          saveOfflineFirst(buildRecord("packing-item", { ...item.fields, assignedTo: assign.value || "" }, item), "packing-note")
+        );
+        li.appendChild(assign);
         const remove = makeButton("Remove", () => deleteRecord(item, "packing-note"), item, "delete");
         remove.className = "link-btn";
         remove.setAttribute("aria-label", `Remove ${item.fields.label}`);
         li.appendChild(remove);
       }
       list.appendChild(li);
+    }
+  }
+
+  // Notices are one-way trip updates, not messaging. This view shows exactly
+  // what this phone has cached and never suggests a notice was delivered or
+  // seen by anyone else.
+  function announcementsModeText(state, enrolled) {
+    const base = "One-way notices — no replies. This app cannot confirm delivery.";
+    if (!enrolled) return base;
+    if (state.last === null) return `Showing saved notices; this phone has not synced yet. ${base}`;
+    if (state.queued > 0) return `${state.queued} unsynced change(s) — showing the last saved notices. ${base}`;
+    if (!state.online) return `Offline — showing the last saved notices. ${base}`;
+    if (!state.signedIn) return `Showing saved notices — sign in to refresh. ${base}`;
+    return `Saved notices, last synced ${formatSyncedAt(state.last)}. ${base}`;
+  }
+
+  function renderAnnouncements(trip) {
+    const box = el("announcements-list");
+    const state = scheduleState();
+    setText("announcements-mode", announcementsModeText(state, Boolean(store.getDeviceId())));
+    if (!box) return;
+    box.replaceChildren();
+    const notices = trip ? sortAnnouncements(store.listRecords("announcement", { tripId: trip.id })) : [];
+    if (notices.length === 0) {
+      addText(box, "p", "No family notices yet. A parent can post one in the Captain's cabin.", "empty");
+      return;
+    }
+    for (const notice of notices.slice(0, ANNOUNCEMENT_RENDER_CAP)) {
+      const article = document.createElement("article");
+      article.className = "notice";
+      article.setAttribute("data-record-id", notice.id);
+      const head = document.createElement("p");
+      head.className = "notice-head";
+      addText(head, "strong", notice.fields.who || nameFor(notice.updatedBy));
+      addText(head, "time", clockTime(notice.fields.at));
+      article.appendChild(head);
+      addText(article, "p", notice.fields.text, "notice-body");
+      addText(article, "p", "Saved notice — not live. It shows here until a newer notice syncs.", "note small");
+      box.appendChild(article);
+    }
+    if (notices.length > ANNOUNCEMENT_RENDER_CAP) {
+      addText(box, "p", `Showing ${ANNOUNCEMENT_RENDER_CAP} of ${notices.length} notices.`, "note");
     }
   }
 
@@ -2331,7 +2456,8 @@ export function boot() {
     renderSea();
     renderMap(trip, everyone);
     renderPostcards(everyone);
-    renderPacking(trip, canEdit);
+    renderPacking(trip, canEdit, everyone);
+    renderAnnouncements(trip);
     renderCabin(canEdit, everyone);
   }
 
@@ -2471,8 +2597,43 @@ export function boot() {
       setText("packing-note", "A parent needs to set up the trip first.");
       return;
     }
+    const category = field("packing-category", "other") || "other";
+    const assignedTo = field("packing-assignee", "");
+    if (sync.sessionRole() !== "parent" && assignedTo && assignedTo !== store.getDeviceId()) {
+      setText("packing-note", "Ask a parent to assign items to someone else.");
+      return;
+    }
     fill("packing-label", "");
-    await saveOfflineFirst(buildRecord("packing-item", { tripId: trip.id, label, packed: false }, null), "packing-note");
+    const fields = { tripId: trip.id, label, packed: false, category, assignedTo };
+    const saved = await saveOfflineFirst(buildRecord("packing-item", fields, null), "packing-note");
+    if (saved) setText("packing-note", "Item added — it shares with the family when phones sync.");
+  });
+
+  on("announcement-form", "submit", async (event) => {
+    event.preventDefault();
+    setText("announcement-note", "");
+    if (sync.sessionRole() !== "parent") {
+      setText("announcement-note", "Only a parent device can post family notices.");
+      return;
+    }
+    const text = val("announcement-text");
+    const trip = currentTrip();
+    if (!text) {
+      setText("announcement-note", "Write a short notice first.");
+      return;
+    }
+    if (!trip) {
+      setText("announcement-note", "Create a trip first.");
+      return;
+    }
+    fill("announcement-text", "");
+    const record = buildRecord(
+      "announcement",
+      { tripId: trip.id, text, who: myName(), at: Date.now() },
+      null
+    );
+    const saved = await saveOfflineFirst(record, "announcement-note");
+    if (saved) setText("announcement-note", "Notice saved — it shows after each phone syncs. No delivery receipt.");
   });
 
   on("mode-ship", "click", () => {
@@ -2557,6 +2718,7 @@ export function boot() {
   // network request and no shared state outside this closure.
   populateCountryOptions();
   populateUplinkOptions();
+  populatePackingOptions();
   render();
 
   // Probe once on launch so the Connection card and sheet tell the truth

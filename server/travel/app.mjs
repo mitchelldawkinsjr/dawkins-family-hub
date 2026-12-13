@@ -344,6 +344,12 @@ export function createTravelServer(rawConfig) {
         await handlePull(req, res, url);
         return;
       }
+      if (pathname === "/api/travel/devices") {
+        // Parent-only, bearer-authenticated read: lets a parent assign packing
+        // items to a phone that has joined but not written anything yet.
+        if (requireSession(req, res, { role: "parent" })) sendJson(res, 200, { devices: auth.listDevices() });
+        return;
+      }
       await handleStatic(req, res, pathname);
       return;
     }
