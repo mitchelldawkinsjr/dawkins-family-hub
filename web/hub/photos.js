@@ -52,10 +52,14 @@ export function groupPhotos(names, trip) {
 
 export const photoSrc = (name) => `${PHOTO_URL}?photo=${encodeURIComponent(name)}`;
 
+// The kernel makes the drive read-only when it finds a file system error.
+export const READ_ONLY_NOTE = "The router's hard drive is read-only right now, so new photos can't be saved. Repair it with First Aid in Disk Utility on a Mac.";
+
 // What to tell the family after an upload.
 export function uploadMessage(status, error) {
   if (status === 201) return "Saved to the router's hard drive.";
   if (error === "no-drive") return "The router's hard drive isn't plugged in, so the photo wasn't saved. Plug it in and try again.";
+  if (error === "read-only") return READ_ONLY_NOTE + " The photo wasn't saved.";
   if (error === "not-a-photo") return "That file isn't a JPEG or PNG photo, so it wasn't saved.";
   if (error === "too-big") return "That photo is over 25 MB, so it wasn't saved.";
   return "The photo wasn't saved. Check you're on the family Wi-Fi and try again.";
@@ -92,6 +96,12 @@ function boot() {
       p.textContent = "The router's hard drive isn't plugged in, so there are no photos to show.";
       list.append(p);
       return;
+    }
+    if (data.readOnly) {
+      const p = document.createElement("p");
+      p.className = "note";
+      p.textContent = READ_ONLY_NOTE;
+      list.append(p);
     }
     const groups = groupPhotos(data.photos || [], TRIP);
     if (!groups.length) {

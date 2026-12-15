@@ -12,13 +12,13 @@ const SCRIPT = fileURLToPath(new URL("../web/cgi-bin/hub-photo", import.meta.url
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-function rig({ mounted = true } = {}) {
+function rig({ mounted = true, opts = "rw" } = {}) {
   const root = mkdtempSync(join(tmpdir(), "hub-photo-"));
   const mounts = join(root, "mountd");
   const drive = join(mounts, "disk1_part1");
   mkdirSync(drive, { recursive: true });
   const mountsFile = join(root, "mounts");
-  writeFileSync(mountsFile, mounted ? `/dev/sda1 ${drive} exfat rw 0 0\n` : "");
+  writeFileSync(mountsFile, mounted ? `/dev/sda1 ${drive} exfat ${opts},relatime 0 0\n` : "");
   return { drive, folder: join(drive, "cruise-photos"), env: { HUB_PHOTO_MOUNTS: mounts, HUB_PHOTO_MOUNTS_FILE: mountsFile } };
 }
 
@@ -79,7 +79,7 @@ test("list and view return only the router's own photo names", () => {
   const { json } = cgi(r.env, "POST", "day=2", JPEG);
   writeFileSync(join(r.folder, "notes.txt"), "x");
   const list = cgi(r.env, "GET", "list");
-  assert.deepEqual(list.json, { ok: true, drive: true, photos: [json.name] });
+  assert.deepEqual(list.json, { ok: true, drive: true, readOnly: false, photos: [json.name] });
   const view = cgi(r.env, "GET", `photo=${json.name}`);
   assert.equal(view.status, 200);
   assert.match(view.head, /Content-Type: image\/jpeg/);
@@ -93,6 +93,27 @@ test("no hard drive: nothing is written, and the hub is told why", () => {
   assert.equal(up.json.error, "no-drive");
   assert.throws(() => statSync(r.folder));
   assert.deepEqual(cgi(r.env, "GET", "list").json, { ok: true, drive: false, photos: [] });
+});
+
+test("a plugged-in drive counts before the first photo has made the folder", () => {
+  const r = rig();
+  assert.deepEqual(cgi(r.env, "GET", "list").json, { ok: true, drive: true, readOnly: false, photos: [] });
+  assert.throws(() => statSync(r.folder), "listing doesn't make the folder");
+  assert.equal(cgi(r.env, "GET", "photo=day1-20261219-150000-2.jpg").status, 404);
+});
+
+test("read-only drive: the hub says so, nothing is written, and saved photos still show", () => {
+  const r = rig({ opts: "ro" });
+  assert.deepEqual(cgi(r.env, "GET", "list").json, { ok: true, drive: true, readOnly: true, photos: [] });
+  const up = cgi(r.env, "POST", "day=4", JPEG);
+  assert.equal(up.status, 503);
+  assert.equal(up.json.error, "read-only");
+  assert.throws(() => statSync(r.folder), "no folder made on a read-only drive");
+  const name = "day2-20261220-090000-1.jpg";
+  mkdirSync(r.folder);
+  writeFileSync(join(r.folder, name), JPEG);
+  assert.deepEqual(cgi(r.env, "GET", "list").json, { ok: true, drive: true, readOnly: true, photos: [name] });
+  assert.deepEqual(cgi(r.env, "GET", `photo=${name}`).body, JPEG);
 });
 
 test("refuses anything else: bad day, not a photo, too big, empty, odd names, other methods", () => {
@@ -141,6 +162,7 @@ test("hub helpers: day choices, today's day, grouping and messages", () => {
   ]);
   assert.match(uploadMessage(201), /Saved/);
   assert.match(uploadMessage(503, "no-drive"), /hard drive isn't plugged in/);
+  assert.match(uploadMessage(503, "read-only"), /read-only.*wasn't saved/);
   assert.equal(photoSrc("day1-20261219-150000-2.jpg"), "/cgi-bin/hub-photo?photo=day1-20261219-150000-2.jpg");
 });
 
