@@ -4,7 +4,7 @@
 # POSIX sh / BusyBox ash only: no Node, no eval, no names or paths from the phone.
 # Access: anyone on the router's Wi-Fi (being on the network is the access, the family's choice).
 #   POST /cgi-bin/hub-photo?day=4   body = the JPEG or PNG  -> saves cruise-photos/day4-YYYYMMDD-HHMMSS-PID.jpg
-#   GET  /cgi-bin/hub-photo?list                            -> {"ok":true,"drive":true,"photos":[...]}
+#   GET  /cgi-bin/hub-photo?list                            -> {"ok":true,"drive":true,"readOnly":false,"photos":[...]}
 #   GET  /cgi-bin/hub-photo?photo=NAME                      -> the image
 # With no hard drive mounted, uploads answer 503 no-drive and nothing is written (never to RAM or flash).
 
@@ -18,24 +18,41 @@ reply() {
   exit 0
 }
 
-# A real mount point listed in the mounts file (an empty leftover folder after unplugging doesn't count).
-is_mounted() {
-  while read -r _dev mnt _rest; do
-    [ "$mnt" = "$1" ] && return 0
+# Mount options of a real mount point listed in the mounts file (an empty leftover folder after
+# unplugging doesn't count). Fails when it isn't mounted.
+mount_opts() {
+  while read -r _dev mnt _type opts _rest; do
+    [ "$mnt" = "$1" ] && { printf '%s' "$opts"; return 0; }
   done < "$MOUNTS_FILE"
   return 1
 }
 
-# Prints the drive's photo folder. With "create", makes the folder if the drive has none yet.
+# True when that mount is read-only (the kernel does this to a drive with a file system error).
+is_read_only() {
+  case ",$(mount_opts "$1")," in *,ro,*) return 0 ;; esac
+  return 1
+}
+
+# Prints the drive's photo folder.
+#   create: for saving. Skips read-only drives and makes the folder if the drive has none yet.
+#   drive:  for reading. Also prints it before the first photo has made the folder.
 find_folder() {
   for m in "$MOUNTS"/*; do
     [ -d "$m" ] || continue
-    is_mounted "$m" || continue
-    if [ ! -d "$m/$FOLDER" ]; then
-      [ "$1" = create ] || continue
-      mkdir "$m/$FOLDER" 2>/dev/null || continue
+    mount_opts "$m" >/dev/null || continue
+    if [ "$1" = create ]; then
+      is_read_only "$m" && continue
     fi
-    [ -w "$m/$FOLDER" ] || continue
+    if [ ! -d "$m/$FOLDER" ]; then
+      case "$1" in
+        create) mkdir "$m/$FOLDER" 2>/dev/null || continue ;;
+        drive) printf '%s' "$m/$FOLDER"; return 0 ;;
+        *) continue ;;
+      esac
+    fi
+    if [ "$1" = create ]; then
+      [ -w "$m/$FOLDER" ] || continue
+    fi
     printf '%s' "$m/$FOLDER"
     return 0
   done
@@ -74,7 +91,10 @@ upload() {
   esac
   [ "${#len}" -le 9 ] && [ "$len" -gt 0 ] && [ "$len" -le "$MAX_BYTES" ] ||
     reply "413 Payload Too Large" '{"ok":false,"error":"too-big"}'
-  folder="$(find_folder create)" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
+  folder="$(find_folder create)" || {
+    find_folder drive >/dev/null && reply "503 Service Unavailable" '{"ok":false,"error":"read-only"}'
+    reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
+  }
 
   tmp="$folder/.upload-$$"
   trap 'rm -f "$tmp"' EXIT
@@ -92,20 +112,22 @@ upload() {
 }
 
 list() {
-  folder="$(find_folder)" || reply "200 OK" '{"ok":true,"drive":false,"photos":[]}'
+  folder="$(find_folder drive)" || reply "200 OK" '{"ok":true,"drive":false,"photos":[]}'
+  ro=false
+  is_read_only "${folder%/*}" && ro=true
   out=""
   for f in "$folder"/day*; do
     n="${f##*/}"
     [ -f "$f" ] && valid_name "$n" || continue
     out="$out${out:+,}\"$n\""
   done
-  reply "200 OK" "{\"ok\":true,\"drive\":true,\"photos\":[$out]}"
+  reply "200 OK" "{\"ok\":true,\"drive\":true,\"readOnly\":$ro,\"photos\":[$out]}"
 }
 
 photo() {
   n="${QUERY_STRING#photo=}"
   valid_name "$n" || reply "400 Bad Request" '{"ok":false,"error":"bad-name"}'
-  folder="$(find_folder)" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
+  folder="$(find_folder drive)" || reply "503 Service Unavailable" '{"ok":false,"error":"no-drive"}'
   [ -f "$folder/$n" ] || reply "404 Not Found" '{"ok":false,"error":"not-found"}'
   case "$n" in *.png) type=image/png ;; *) type=image/jpeg ;; esac
   size="$(wc -c < "$folder/$n" | tr -d ' ')"
